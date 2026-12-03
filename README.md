@@ -1,24 +1,24 @@
 <div align="center">
 
-<!-- ══════════════════════ COMPACT GITHUB-DARK HERO ══════════════════════ -->
-<img src="./assets/hacker-hero.svg" alt="wsplrt // Huggy's — GitHub Dark Terminal" width="100%" />
+<!-- ══════════════════════ SLIM GITHUB-DARK HERO ══════════════════════ -->
+<img src="./assets/gh-hero.svg" alt="wsplrt // Huggy's — GitHub Dark Terminal" width="100%" />
 
 <!-- ══════════════════════ COMPACT TYPING + BADGES BAR ══════════════════════ -->
 <a href="https://github.com/wsplrt">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=15&duration=2800&pause=1000&color=58A6FF&center=true&vCenter=true&repeat=true&width=760&height=30&lines=root%40wsplrt%3A~%23+C%2B%2B20+%7C+Rust+%7C+Go+%7C+Java+%E2%80%94+Systems%2C+Emulators+%26+Fullstack;0xDEADBEEF+%E2%86%92+Low-level+ports%2C+game+reworks%2C+simulations+%26+Vibe+Coding" alt="Terminal Typing SVG" />
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=14&duration=2800&pause=1000&color=58A6FF&center=true&vCenter=true&repeat=true&width=760&height=26&lines=root%40wsplrt%3A~%23+C%2B%2B20+%7C+Rust+%7C+Go+%7C+Java+%E2%80%94+Systems%2C+Emulators+%26+Fullstack;0xDEADBEEF+%E2%86%92+Low-level+ports%2C+game+reworks%2C+simulations+%26+Vibe+Coding" alt="Terminal Typing SVG" />
 </a>
 
 <p align="center">
   <img src="https://komarev.com/ghpvc/?username=wsplrt&label=VIEWS&color=1f6feb&style=flat-square" alt="Profile views" />
   <img src="https://img.shields.io/badge/UID-0%20%2F%2F%20ROOT-161b22?style=flat-square&logo=kalilinux&logoColor=58a6ff" alt="UID 0" />
   <img src="https://img.shields.io/badge/NODE-NOVOSIBIRSK%20UTC%2B7-161b22?style=flat-square&logo=gnubash&logoColor=79c0ff" alt="Node" />
-  <img src="https://img.shields.io/badge/MODE-VIBE%20CODER-161b22?style=flat-square&logo=githubactions&logoColor=3fb950" alt="Mode" />
+  <img src="https://img.shields.io/badge/MODE-VIBE%20CODER-161b22?style=flat-square&logo=githubactions&logoColor=bc8cff" alt="Mode" />
   <a href="https://github.com/wsplrt?tab=repositories"><img src="https://img.shields.io/badge/REPOS-31%2B-161b22?style=flat-square&logo=github&logoColor=e6edf3" alt="Repos" /></a>
 </p>
 
 </div>
 
-<!-- ══════════════════════ MAIN COCKPIT (2 COLUMNS, NO SCROLL) ══════════════════════ -->
+<!-- ══════════════════════ MAIN COCKPIT (2 COLUMNS, SINGLE SCREEN) ══════════════════════ -->
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -49,45 +49,45 @@
 
 </td>
 <td width="50%" valign="middle" align="center">
-  <img src="./assets/hacker-telemetry.svg" alt="htop skill telemetry" width="100%" />
+  <img src="./assets/gh-telemetry.svg" alt="htop skill telemetry" width="100%" />
 </td>
 </tr>
 </table>
 
-<!-- ══════════════════════ GITHUB METRICS (3-COLUMN ROW) ══════════════════════ -->
+<!-- ══════════════════════ GITHUB METRICS (3 IDENTICAL-HEIGHT CARDS) ══════════════════════ -->
 <table>
 <tr>
-  <td width="34%" align="center" valign="middle">
-    <img src="https://github-readme-stats.vercel.app/api?username=wsplrt&show_icons=true&include_all_commits=true&count_private=true&bg_color=0d1117&border_color=30363d&title_color=58a6ff&icon_color=79c0ff&text_color=c9d1d9&rank_icon=github" alt="GitHub Stats" width="100%" />
+  <td width="33.3%" align="center" valign="middle">
+    <img src="./assets/gh-stats.svg" alt="GitHub Stats" width="100%" />
   </td>
-  <td width="35%" align="center" valign="middle">
+  <td width="33.4%" align="center" valign="middle">
     <img src="https://streak-stats.demolab.com?user=wsplrt&background=0d1117&border=30363d&stroke=21262d&ring=58a6ff&fire=79c0ff&currStreakNum=e6edf3&sideNums=c9d1d9&currStreakLabel=58a6ff&sideLabels=8b949e&dates=8b949e" alt="GitHub Streak" width="100%" />
   </td>
-  <td width="31%" align="center" valign="middle">
-    <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=wsplrt&layout=compact&langs_count=6&bg_color=0d1117&border_color=30363d&title_color=58a6ff&text_color=c9d1d9" alt="Top Languages" width="100%" />
+  <td width="33.3%" align="center" valign="middle">
+    <img src="./assets/gh-langs.svg" alt="Top Languages" width="100%" />
   </td>
 </tr>
 </table>
 
-<!-- ══════════════════════ COMPACT FEATURED PROJECTS ══════════════════════ -->
-| ⚡ Ключевые проекты | Стек / Описание | ⚡ Проекты | Стек / Описание |
+<!-- ══════════════════════ SINGLE-LINE PROJECTS TABLE ══════════════════════ -->
+| Проект | Описание | Проект | Описание |
 | :--- | :--- | :--- | :--- |
-| [**Over-the-horizon**](https://github.com/wsplrt/Over-the-horizon) | `Java / Modding` · Rework HORIZON Minecraft ⭐ | [**android-emu**](https://github.com/wsplrt/android-emu) | `Systems` · Облегчённый Android-эмулятор |
-| [**Water-simulation**](https://github.com/wsplrt/Water-simulation) | `TypeScript` · Реалтайм физика воды ⭐ | [**PixelBattle**](https://github.com/wsplrt/PixelBattle) | `TypeScript` · Pixbat пиксельная арена |
-| [**VibeToonPcPort**](https://github.com/wsplrt/VibeToonPcPort) | `C++` · Нативный PC-порт | [**pjtracker**](https://github.com/wsplrt/pjtracker) | `Web` · Трекер проектов и задач ⭐ |
+| [**Over-the-horizon**](https://github.com/wsplrt/Over-the-horizon) | `Java` · HORIZON MC rework ⭐ | [**android-emu**](https://github.com/wsplrt/android-emu) | `Sys` · Лёгкий Android-эмуль |
+| [**Water-simulation**](https://github.com/wsplrt/Water-simulation) | `TS` · Физика воды 2D/3D ⭐ | [**PixelBattle**](https://github.com/wsplrt/PixelBattle) | `TS` · Pixbat пиксель-арена |
+| [**VibeToonPcPort**](https://github.com/wsplrt/VibeToonPcPort) | `C++` · Нативный PC-порт | [**pjtracker**](https://github.com/wsplrt/pjtracker) | `Web` · Трекер проектов ⭐ |
 
 <!-- ══════════════════════ CONTRIBUTION SNAKE ══════════════════════ -->
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake.svg" />
-    <img alt="Contribution Snake" src="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake-dark.svg" width="96%" />
+    <img alt="Contribution Snake" src="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake-dark.svg" width="92%" />
   </picture>
 </div>
 
-<!-- ══════════════════════ COLLAPSIBLE DRAWERS (ZERO SCROLL BLOAT) ══════════════════════ -->
+<!-- ══════════════════════ COLLAPSIBLE DRAWERS ══════════════════════ -->
 <div align="center">
-  <img src="./assets/hacker-divider.svg" width="100%" alt="divider" />
+  <img src="./assets/gh-divider.svg" width="100%" alt="divider" />
 </div>
 
 <details>
@@ -124,7 +124,7 @@ graph LR
     style ROOT fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3
     style SYS fill:#0d1117,stroke:#79c0ff,color:#c9d1d9
     style NET fill:#0d1117,stroke:#bc8cff,color:#c9d1d9
-    style UI fill:#0d1117,stroke:#3fb950,color:#c9d1d9
+    style UI fill:#0d1117,stroke:#a5d6ff,color:#c9d1d9
 ```
 
 - `[✓]` **Core Stack:** `C++`, `Rust`, `Go`, `Java`, `C#`, `TS/JS`, `Python`
@@ -153,10 +153,3 @@ graph LR
 `QUNDRVNTIEdSQU5URUQgLy8gR3JlZXRpbmdzIGZyb20gSHVnZ3kncyAoQHdzcGxydCkg4oCUIE5vdm9zaWJpcnNrIFJvb3QgTm9kZSEgU3RhciBhIHJlcG8gaWYgeW91IGRlY29kZWQgdGhpcyA6KQ==`
 
 </details>
-
-<!--
-  WakaTime Telemetry (раскомментируй при наличии аккаунта):
-  <div align="center">
-    <img src="https://github-readme-stats.vercel.app/api/wakatime?username=YOUR_WAKATIME_USERNAME&layout=compact&bg_color=0d1117&border_color=30363d&title_color=58a6ff&text_color=c9d1d9" alt="WakaTime" />
-  </div>
--->
