@@ -91,23 +91,12 @@
 </div>
 
 <details>
-<summary>📊 <b>Расширенная аналитика:</b> Trophies • Activity Graph • Profile Summary • Productive Time</summary>
+<summary>📊 <b>Расширенная аналитика:</b> Trophies &amp; 12-Month Activity Stream</summary>
 <br/>
 <div align="center">
-  <img src="https://github-profile-trophy.vercel.app/?username=wsplrt&theme=darkhub&no-frame=false&no-bg=true&margin-w=8&margin-h=8&column=4" alt="GitHub Trophies" />
+  <img src="./assets/gh-trophies.svg" alt="GitHub Trophies" width="100%" />
   <br/><br/>
-  <table>
-    <tr>
-      <td width="52%" align="center">
-        <img src="https://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=wsplrt&theme=github_dark" alt="Profile Details" width="100%" />
-      </td>
-      <td width="48%" align="center">
-        <img src="https://github-profile-summary-cards.vercel.app/api/cards/productive-time?username=wsplrt&theme=github_dark&utcOffset=7" alt="Productive Time UTC+7" width="100%" />
-      </td>
-    </tr>
-  </table>
-  <br/>
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=wsplrt&bg_color=0d1117&color=c9d1d9&line=58a6ff&point=79c0ff&area=true&hide_border=false&border_color=30363d&custom_title=WSPLRT%20//%20COMMIT%20ACTIVITY%20STREAM" alt="Activity Graph" width="98%" />
+  <img src="./assets/gh-activity.svg" alt="Contribution Activity Stream" width="100%" />
 </div>
 </details>
 
@@ -141,15 +130,43 @@ graph LR
   <img src="https://readme-jokes.vercel.app/api?theme=tokyonight&hideBorder" alt="Dev Joke" />
 </div>
 
+<br/>
+
+> 💾 **Системный принцип:**  
+> *«There is no place like `127.0.0.1` — особенно в 03:00 ночи, когда `cargo build --release` наконец прошёл без единого error.»*
+
 ```text
-██╗    ██╗███████╗██████╗ ██╗     ██████╗ ████████╗
-██║    ██║██╔════╝██╔══██╗██║     ██╔══██╗╚══██╔══╝   There is no place like 127.0.0.1
-██║ █╗ ██║███████╗██████╔╝██║     ██████╔╝   ██║      git commit -m "fixed" && git push --force
-██║███╗██║╚════██║██╔═══╝ ██║     ██╔══██╗   ██║      Segmentation fault -> "на моей тачке работало"
-╚███╔███╔╝███████║██║     ███████╗██║  ██║   ██║   
- ╚══╝╚══╝ ╚══════╝╚═╝     ╚══════╝╚═╝  ╚═╝   ╚═╝      echo "<base64>" | base64 -d
+ __        __  ____   ____   _      ____   _____ 
+ \ \      / / / ___| |  _ \ | |    |  _ \ |_   _|
+  \ \ /\ / /  \___ \ | |_) || |    | |_) |  | |  
+   \ V  V /    ___) ||  __/ | |___ |  _ <   | |  
+    \_/\_/    |____/ |_|    |_____||_| \_\  |_|  
+
+       [ ROOT@WSPLRT :: C++20 // RUST // GO // JAVA ]
+
+              ______
+           .-"      "-.
+          /            \
+         |,  .-.  .-.  ,|
+         | )(__/  \__)( |
+         |/     /\     \|
+         (_     ^^     _)
+          \__|IIIIII|__/
+           | \IIIIII/ |
+            `--------`
 ```
 
-`QUNDRVNTIEdSQU5URUQgLy8gR3JlZXRpbmdzIGZyb20gSHVnZ3kncyAoQHdzcGxydCkg4oCUIE5vdm9zaWJpcnNrIFJvb3QgTm9kZSEgU3RhciBhIHJlcG8gaWYgeW91IGRlY29kZWQgdGhpcyA6KQ==`
+**💬 Классика терминала:**
+- `git commit -m "fixed" && git push --force` *(живём один раз)*
+- На продакшене работает? **Не трогай. Просто оберни в Docker.**
+- `Segmentation fault (core dumped)` → *«А на моей тачке всё летало...»*
+- Когда `rustc` ругается на lifetimes 20 минут подряд → *«Зато memory-safe!»*
+- Когда на Go написал микросервис за 40 строк → *`if err != nil { return err }`*
+
+**🧩 Расшифруй секретное сообщение (`echo "..." | base64 -d`):**
+
+```text
+QUNDRVNTIEdSQU5URUQgLy8gR3JlZXRpbmdzIGZyb20gSHVnZ3kncyAoQHdzcGxydCkg4oCUIE5vdm9zaWJpcnNrIFJvb3QgTm9kZSEgU3RhciBhIHJlcG8gaWYgeW91IGRlY29kZWQgdGhpcyA6KQ==
+```
 
 </details>
