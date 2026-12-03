@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="root@wsplrt Hacker Matrix Terminal Hero Banner">
+  <defs>
+    <linearGradient id="termBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#030704"/>
+      <stop offset="50%" stop-color="#061208"/>
+      <stop offset="100%" stop-color="#020603"/>
+    </linearGradient>
+    <radialGradient id="crtGlow" cx="50%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#00ff41" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#00ff41" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="4" y2="0" stroke="#00ff41" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <filter id="phosGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4.5" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="termClip">
+      <rect x="10" y="10" width="1180" height="320" rx="14"/>
+    </clipPath>
+    <style>
+      .mono { font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      @keyframes cursorBlink {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0; }
+      }
+      @keyframes glitchX {
+        0%, 92%, 100% { transform: translate(0, 0); }
+        94% { transform: translate(-3px, 1px); }
+        96% { transform: translate(3px, -1px); }
+        98% { transform: translate(-2px, 0); }
+      }
+      .cursor { animation: cursorBlink 1.1s steps(1) infinite; }
+      .glitch { animation: glitchX 4.5s infinite; }
+    </style>
+  </defs>
+
+  <!-- Terminal Window Base -->
+  <rect x="10" y="10" width="1180" height="320" rx="14" fill="url(#termBg)"/>
+
+  <g clip-path="url(#termClip)">
+    <!-- Center Phosphor Bloom -->
+    <ellipse cx="600" cy="185" rx="520" ry="145" fill="url(#crtGlow)"/>
+
+    <!-- Matrix Rain Columns -->
+    <g class="mono" font-size="13" fill="#00ff41" fill-opacity="0.22">
+      <text x="65" y="0">0x7F 10 01 λ FE C++ 00 A9
+        <animateTransform attributeName="transform" type="translate" values="0,-120;0,390" dur="7s" repeatCount="indefinite"/>
+      </text>
+      <text x="175" y="0">10110 RUST 0xCAFE GO 0110
+        <animateTransform attributeName="transform" type="translate" values="0,-240;0,390" dur="9s" repeatCount="indefinite"/>
+      </text>
+      <text x="310" y="0">SYS_EXIT 0x00 JVM 01 11 4A
+        <animateTransform attributeName="transform" type="translate" values="0,-60;0,390" dur="6.5s" repeatCount="indefinite"/>
+      </text>
+      <text x="840" y="0">0xDEADBEEF 1101 PTR* 0xFF
+        <animateTransform attributeName="transform" type="translate" values="0,-180;0,390" dur="8s" repeatCount="indefinite"/>
+      </text>
+      <text x="980" y="0">ROOT 01 10 EMU 0x42 VIBE
+        <animateTransform attributeName="transform" type="translate" values="0,-90;0,390" dur="7.5s" repeatCount="indefinite"/>
+      </text>
+      <text x="1105" y="0">01 00 FF A1 C9 RUST 0x1337
+        <animateTransform attributeName="transform" type="translate" values="0,-210;0,390" dur="8.5s" repeatCount="indefinite"/>
+      </text>
+    </g>
+
+    <!-- CRT Scanlines -->
+    <rect x="10" y="10" width="1180" height="320" fill="url(#scanlines)"/>
+
+    <!-- Radar Sweep Line -->
+    <rect x="10" y="48" width="1180" height="3" fill="#00ff41" fill-opacity="0.16">
+      <animate attributeName="y" values="48;328;48" dur="6s" repeatCount="indefinite"/>
+    </rect>
+
+    <!-- Terminal Title Bar -->
+    <rect x="10" y="10" width="1180" height="38" fill="#0a190d"/>
+    <line x1="10" y1="48" x2="1190" y2="48" stroke="#00ff41" stroke-opacity="0.4" stroke-width="1"/>
+    <circle cx="36" cy="29" r="5.5" fill="#ff5f56"/>
+    <circle cx="56" cy="29" r="5.5" fill="#ffbd2e"/>
+    <circle cx="76" cy="29" r="5.5" fill="#27c93f"/>
+    <text x="600" y="34" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#6ee7b7" letter-spacing="1">root@wsplrt:~/kernel — zsh — 120x34</text>
+    <rect x="990" y="18" width="178" height="22" rx="4" fill="#00ff41" fill-opacity="0.12" stroke="#00ff41" stroke-opacity="0.6"/>
+    <circle cx="1006" cy="29" r="4" fill="#39ff14" class="cursor"/>
+    <text x="1088" y="33" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#39ff14">ACCESS: GRANTED</text>
+  </g>
+
+  <!-- Terminal Border -->
+  <rect x="10" y="10" width="1180" height="320" rx="14" fill="none" stroke="#00ff41" stroke-opacity="0.75" stroke-width="2"/>
+
+  <!-- Prompt Line -->
+  <text x="52" y="88" class="mono" font-size="15" fill="#6ee7b7">
+    <tspan fill="#39ff14" font-weight="800">root@wsplrt</tspan><tspan fill="#94a3b8">:</tspan><tspan fill="#22d3ee">~</tspan><tspan fill="#94a3b8"># </tspan><tspan fill="#e2e8f0">./init_dossier.sh --target=huggys --verbose</tspan>
+  </text>
+
+  <!-- Main Glitch Title -->
+  <g class="glitch">
+    <text x="603" y="172" text-anchor="middle" class="mono" font-size="64" font-weight="900" fill="#00ff41" fill-opacity="0.22" letter-spacing="6">WSPLRT // HUGGY'S</text>
+    <text x="598" y="170" text-anchor="middle" class="mono" font-size="64" font-weight="900" fill="#22d3ee" fill-opacity="0.22" letter-spacing="6">WSPLRT // HUGGY'S</text>
+    <text x="600" y="171" text-anchor="middle" class="mono" font-size="64" font-weight="900" fill="#00ff41" letter-spacing="6" filter="url(#phosGlow)">WSPLRT // HUGGY'S<tspan class="cursor" fill="#39ff14">_</tspan></text>
+  </g>
+
+  <!-- Tactical Stack Line -->
+  <text x="600" y="218" text-anchor="middle" class="mono" font-size="17" font-weight="700" fill="#a7f3d0" letter-spacing="1.5">
+    [ <tspan fill="#39ff14">C++</tspan> | <tspan fill="#ffb000">RUST</tspan> | <tspan fill="#22d3ee">GO</tspan> | <tspan fill="#39ff14">JAVA</tspan> ]  //  SYSTEMS • EMULATION • FULLSTACK • VIBE CODER
+  </text>
+
+  <!-- Bottom Kernel Telemetry Strip -->
+  <g class="mono" font-size="12" font-weight="700">
+    <rect x="52" y="254" width="248" height="36" rx="6" fill="#071a0b" stroke="#00ff41" stroke-opacity="0.5"/>
+    <text x="176" y="276" text-anchor="middle" fill="#39ff14">UID=0(ROOT) // HUGGY'S</text>
+
+    <rect x="320" y="254" width="265" height="36" rx="6" fill="#071a0b" stroke="#00ff41" stroke-opacity="0.5"/>
+    <text x="452" y="276" text-anchor="middle" fill="#a7f3d0">NODE: NOVOSIBIRSK [UTC+7]</text>
+
+    <rect x="605" y="254" width="265" height="36" rx="6" fill="#071a0b" stroke="#00ff41" stroke-opacity="0.5"/>
+    <text x="737" y="276" text-anchor="middle" fill="#a7f3d0">MODULES: 31+ PUBLIC REPOS</text>
+
+    <rect x="890" y="254" width="258" height="36" rx="6" fill="#071a0b" stroke="#ffb000" stroke-opacity="0.6"/>
+    <text x="1019" y="276" text-anchor="middle" fill="#ffb000">0x1337 // BUILD PASSING</text>
+  </g>
+</svg>
