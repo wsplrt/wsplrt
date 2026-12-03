@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 178" width="900" height="178" role="img" aria-label="GitHub Achievements and Trophies">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="899" height="177" rx="8" fill="#0d1117" stroke="#30363d"/>
+  <text x="20" y="30" class="sans" font-size="15" font-weight="700" fill="#58a6ff">wsplrt // Developer Trophies &amp; Milestones</text>
+  <text x="880" y="30" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#8b949e">[GITHUB DARK TELEMETRY]</text>
+  
+  <g transform="translate(16, 46)">
+    <rect x="0" y="0" width="205" height="118" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="102.5" y="21" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#58a6ff" letter-spacing="1">COMMITS</text>
+    <!-- Vector Trophy Cup -->
+    <g transform="translate(102.5, 47)" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-11 -12 H11 V-3 C11 4 6 8 0 8 C-6 8 -11 4 -11 -3 Z" fill="#58a6ff" fill-opacity="0.14"/>
+      <path d="M-11 -9 H-16 C-16 -2 -13 1 -9 1"/>
+      <path d="M11 -9 H16 C16 -2 13 1 9 1"/>
+      <line x1="0" y1="8" x2="0" y2="14"/>
+      <line x1="-7" y1="14" x2="7" y2="14"/>
+    </g>
+    <rect x="78" y="68" width="49" height="18" rx="9" fill="#0d1117" stroke="#58a6ff" stroke-opacity="0.65"/>
+    <text x="102.5" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#e6edf3">[A+]</text>
+    <text x="102.5" y="104" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#8b949e">208 Commits (1y)</text>
+  </g>
+  <g transform="translate(235, 46)">
+    <rect x="0" y="0" width="205" height="118" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="102.5" y="21" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#bc8cff" letter-spacing="1">REPOSITORIES</text>
+    <!-- Vector Trophy Cup -->
+    <g transform="translate(102.5, 47)" fill="none" stroke="#bc8cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-11 -12 H11 V-3 C11 4 6 8 0 8 C-6 8 -11 4 -11 -3 Z" fill="#bc8cff" fill-opacity="0.14"/>
+      <path d="M-11 -9 H-16 C-16 -2 -13 1 -9 1"/>
+      <path d="M11 -9 H16 C16 -2 13 1 9 1"/>
+      <line x1="0" y1="8" x2="0" y2="14"/>
+      <line x1="-7" y1="14" x2="7" y2="14"/>
+    </g>
+    <rect x="78" y="68" width="49" height="18" rx="9" fill="#0d1117" stroke="#bc8cff" stroke-opacity="0.65"/>
+    <text x="102.5" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#e6edf3">[A+]</text>
+    <text x="102.5" y="104" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#8b949e">31 Public Modules</text>
+  </g>
+  <g transform="translate(454, 46)">
+    <rect x="0" y="0" width="205" height="118" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="102.5" y="21" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#79c0ff" letter-spacing="1">POLYGLOT</text>
+    <!-- Vector Trophy Cup -->
+    <g transform="translate(102.5, 47)" fill="none" stroke="#79c0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-11 -12 H11 V-3 C11 4 6 8 0 8 C-6 8 -11 4 -11 -3 Z" fill="#79c0ff" fill-opacity="0.14"/>
+      <path d="M-11 -9 H-16 C-16 -2 -13 1 -9 1"/>
+      <path d="M11 -9 H16 C16 -2 13 1 9 1"/>
+      <line x1="0" y1="8" x2="0" y2="14"/>
+      <line x1="-7" y1="14" x2="7" y2="14"/>
+    </g>
+    <rect x="78" y="68" width="49" height="18" rx="9" fill="#0d1117" stroke="#79c0ff" stroke-opacity="0.65"/>
+    <text x="102.5" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#e6edf3">[S]</text>
+    <text x="102.5" y="104" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#8b949e">10+ Languages + Core</text>
+  </g>
+  <g transform="translate(673, 46)">
+    <rect x="0" y="0" width="205" height="118" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="102.5" y="21" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#d29922" letter-spacing="1">CONTRIBUTIONS</text>
+    <!-- Vector Trophy Cup -->
+    <g transform="translate(102.5, 47)" fill="none" stroke="#d29922" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-11 -12 H11 V-3 C11 4 6 8 0 8 C-6 8 -11 4 -11 -3 Z" fill="#d29922" fill-opacity="0.14"/>
+      <path d="M-11 -9 H-16 C-16 -2 -13 1 -9 1"/>
+      <path d="M11 -9 H16 C16 -2 13 1 9 1"/>
+      <line x1="0" y1="8" x2="0" y2="14"/>
+      <line x1="-7" y1="14" x2="7" y2="14"/>
+    </g>
+    <rect x="78" y="68" width="49" height="18" rx="9" fill="#0d1117" stroke="#d29922" stroke-opacity="0.65"/>
+    <text x="102.5" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#e6edf3">[A+]</text>
+    <text x="102.5" y="104" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#8b949e">243 Total • Since 2025</text>
+  </g>
+</svg>
