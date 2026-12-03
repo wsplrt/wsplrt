@@ -38,14 +38,12 @@
   </a>
 </div>
 
-<!--
-  Раскомментируй для контактов:
+
   <p align="center">
-    <a href="https://t.me/YOUR_TELEGRAM"><img src="https://img.shields.io/badge/Telegram-@YOUR__TG-161b22?style=flat-square&logo=telegram&logoColor=58a6ff" alt="Telegram"/></a>
-    <a href="https://discord.com/users/YOUR_ID"><img src="https://img.shields.io/badge/Discord-YOUR__TAG-161b22?style=flat-square&logo=discord&logoColor=79c0ff" alt="Discord"/></a>
-    <a href="mailto:your-email@example.com"><img src="https://img.shields.io/badge/Email-Contact-161b22?style=flat-square&logo=protonmail&logoColor=bc8cff" alt="Email"/></a>
+    <a href="https://t.me/HugyyWugyy"><img src="https://img.shields.io/badge/Telegram-@HugyyWugyy-161b22?style=flat-square&logo=telegram&logoColor=58a6ff" alt="Telegram"/></a>
+    <a href="https://discord.com/users/1055851911171031050"><img src="https://img.shields.io/badge/Discord-huggywugyy-161b22?style=flat-square&logo=discord&logoColor=79c0ff" alt="Discord"/></a>
+    <a href="mailto:mecherakovvovam@gmail.com"><img src="https://img.shields.io/badge/Email-Contact-161b22?style=flat-square&logo=protonmail&logoColor=bc8cff" alt="Email"/></a>
   </p>
--->
 
 </td>
 <td width="50%" valign="middle" align="center">
