@@ -799,9 +799,9 @@ impl Direct2dStudioRenderer {
 
             let external_btn = UiRect::from_xywh(body.left, y, body.width(), 30.0);
             let external_label = if ui.scrcpy_capture_enabled {
-                "Остановить scrcpy и вернуться к ADB"
+                "Остановить прямой scrcpy-поток"
             } else {
-                "Захват камеры через scrcpy.exe"
+                "Включить прямой scrcpy-поток"
             };
             self.draw_atlas_button(external_btn, external_label, Some(IconKey::Video), ui);
             ui.button_hits.push(HitRegionButton { rect: external_btn, action: UiAction::ToggleScrcpyCapture });

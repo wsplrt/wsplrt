@@ -43,8 +43,8 @@ pub struct AdbCaptureConfig {
     pub adb_executable: String,
     /// Путь к scrcpy.exe; если пуст, внешний режим захвата отключён.
     pub scrcpy_executable: String,
-    /// Внешний режим запускает scrcpy.exe вместо стандартного ADB scrcpy-server клиента.
-    pub use_scrcpy_client: bool,
+    /// Захватывать Camera2 через scrcpy-server по ADB и отдавать raw H.264 напрямую в пайплайн.
+    pub use_scrcpy_cli: bool,
     pub preferred_serial: String,
     pub transport_mode: TransportMode,
     pub tcpip_endpoint: String,
@@ -65,7 +65,7 @@ impl Default for AdbCaptureConfig {
             adb_server_addr: "127.0.0.1:5037".to_string(),
             adb_executable: "adb".to_string(),
             scrcpy_executable: String::new(),
-            use_scrcpy_client: false,
+            use_scrcpy_cli: false,
             preferred_serial: String::new(),
             transport_mode: TransportMode::Auto,
             tcpip_endpoint: "192.168.1.50:5555".to_string(),
@@ -213,12 +213,23 @@ fn select_device(devices: &[AdbDeviceInfo], cfg: &AdbCaptureConfig) -> Option<Ad
     }
 }
 
+#[allow(dead_code)] // Поля удерживают Android shell/server child живым до закрытия видеопотока.
+enum ServerGuard {
+    AdbShell(TcpStream),
+    ScrcpyCli(crate::scrcpy_cli::ScrcpyServerChild),
+}
+
 fn open_camera_h264_stream(
     client: &AdbWireClient,
     device: &AdbDeviceInfo,
     cfg: &AdbCaptureConfig,
     diag: &DiagnosticsHub,
-) -> Result<(TcpStream, Option<TcpStream>)> {
+) -> Result<(TcpStream, Option<ServerGuard>)> {
+    if cfg.use_scrcpy_cli {
+        let (stream, server) = crate::scrcpy_cli::open_stream(&device.serial, cfg, diag)?;
+        return Ok((stream, Some(ServerGuard::ScrcpyCli(server))));
+    }
+
     // 1. Попытка запуска низколатентного Camera2 H.264 потока через scrcpy-server (если jar на устройстве)
     // scrcpy-server v2.7 hardcodes the localabstract socket to "scrcpy"
     // when no scid is provided (see DesktopConnection::SOCKET_NAME_PREFIX).
@@ -255,7 +266,7 @@ fn open_camera_h264_stream(
                         let _ = forwarded.set_nodelay(true);
                         // Camera2 иногда выдаёт первый кадр только после прогрева сенсора.
                         // Таймаут читаемого сокета обрабатывается как отсутствие кадра, а не EOF.
-                        let _ = forwarded.set_read_timeout(Some(Duration::from_secs(10)));
+                        let _ = forwarded.set_read_timeout(Some(Duration::from_secs(1)));
                         diag.info(
                             Subsystem::Adb,
                             format!(
@@ -267,7 +278,7 @@ fn open_camera_h264_stream(
                                 cfg.bitrate_bps / 1_000_000
                             ),
                         );
-                        return Ok((forwarded, Some(server_guard)));
+                        return Ok((forwarded, Some(ServerGuard::AdbShell(server_guard))));
                     }
                     Err(_) => thread::sleep(Duration::from_millis(100)),
                 }
@@ -297,7 +308,7 @@ fn open_camera_h264_stream(
     let screen_stream = client
         .open_device_shell_stream(&device.serial, &shell_stream_cmd)
         .context("Не удалось открыть потоковый H.264 канал с телефона")?;
-    let _ = screen_stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let _ = screen_stream.set_read_timeout(Some(Duration::from_secs(1)));
     diag.warn(
         Subsystem::Adb,
         "Camera2 недоступна; включён резервный screenrecord (захват экрана, не задней камеры).",
@@ -319,17 +330,6 @@ fn run_adb_loop(
     while !stop_flag.load(Ordering::Acquire) {
         restart_flag.store(false, Ordering::Release);
         let cfg = cfg_lock.read().clone();
-        if cfg.use_scrcpy_client {
-            diag.update_adb(|s| {
-                s.session_active = false;
-                s.bitrate_kbps = 0;
-                s.measured_fps = 0.0;
-                s.last_error = None;
-            });
-            sleep_interruptible(&stop_flag, &restart_flag, 250);
-            continue;
-        }
-
         diag.update_adb(|s| {
             s.server_addr.clone_from(&cfg.adb_server_addr);
             s.local_forward_port = cfg.local_forward_port;
@@ -433,6 +433,7 @@ fn run_adb_loop(
                 let mut window_chunks = 0u32;
                 let mut meter_ts = Instant::now();
                 let mut got_first_data = false;
+                let mut last_data_at = Instant::now();
 
                 while !stop_flag.load(Ordering::Acquire) && !restart_flag.load(Ordering::Acquire) {
                     match stream.read(&mut read_buf) {
@@ -444,6 +445,7 @@ fn run_adb_loop(
                             break;
                         }
                         Ok(n) => {
+                            last_data_at = Instant::now();
                             if !got_first_data {
                                 got_first_data = true;
                                 backoff_ms = cfg.reconnect_initial_ms.max(250);
@@ -484,16 +486,22 @@ fn run_adb_loop(
                             }
                         }
                         Err(err) if matches!(err.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
-                            // Таймаут сокета 10 с даёт Camera2 прогреть сенсор, затем возвращаем
-                            // понятную ошибку вместо бесконечного молчания или реконнектов каждые 500 мс.
-                            let msg = if got_first_data {
-                                format!("Поток {} не выдавал кадры 10 секунд.", device.serial)
-                            } else {
-                                format!("От устройства {} не пришёл первый видеокадр за 10 секунд; проверьте scrcpy-server/Camera2 и разрешение.", device.serial)
-                            };
-                            diag.warn(Subsystem::Adb, &msg);
-                            diag.update_adb(|s| s.last_error = Some(msg));
-                            break;
+                            // Короткий timeout позволяет мгновенно переключить backend; но в обычном
+                            // режиме даём Camera2 до 10 секунд на первый кадр/прогрев сенсора.
+                            if stop_flag.load(Ordering::Acquire) || restart_flag.load(Ordering::Acquire) {
+                                break;
+                            }
+                            if last_data_at.elapsed() >= Duration::from_secs(10) {
+                                let msg = if got_first_data {
+                                    format!("Поток {} не выдавал кадры 10 секунд.", device.serial)
+                                } else {
+                                    format!("От устройства {} не пришёл первый видеокадр за 10 секунд; проверьте scrcpy-server/Camera2 и разрешение.", device.serial)
+                                };
+                                diag.warn(Subsystem::Adb, &msg);
+                                diag.update_adb(|s| s.last_error = Some(msg));
+                                break;
+                            }
+                            continue;
                         }
                         Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
                         Err(err) => {

@@ -28,14 +28,8 @@ fn main() -> Result<()> {
 
 #[cfg(windows)]
 mod win_app {
-    #[path = "../scrcpy_capture.rs"]
-    mod scrcpy_capture;
     #[path = "../path_dialog.rs"]
     mod path_dialog;
-    #[path = "../scrcpy_actions.rs"]
-    mod scrcpy_actions;
-
-    use scrcpy_actions::{persist_user_paths, start_scrcpy_capture, stop_scrcpy_capture};
     use anyhow::{Context, Result};
     use crossbeam_channel::Receiver;
     use path_dialog::choose_executable;
@@ -51,7 +45,7 @@ mod win_app {
     };
     use serde::{Deserialize, Serialize};
     use std::path::{Path, PathBuf};
-    use std::process::{Child, Command};
+    use std::process::Command;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     use std::thread::{self, JoinHandle};
@@ -79,30 +73,10 @@ mod win_app {
         ui_state: StudioUiState,
         pipeline_settings: Arc<RwLock<PipelineSettings>>,
         vcam_enabled: Arc<AtomicBool>,
-        use_scrcpy_source: Arc<AtomicBool>,
-        scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>>,
-        scrcpy_capture: Option<ScrcpyCapture>,
         adb_session: AdbCaptureSession,
         diagnostics: DiagnosticsHub,
         client_w: u32,
         client_h: u32,
-    }
-
-    struct ScrcpyCapture {
-        child: Child,
-        stop: Arc<AtomicBool>,
-        worker: Option<JoinHandle<()>>,
-    }
-
-    impl Drop for ScrcpyCapture {
-        fn drop(&mut self) {
-            self.stop.store(true, Ordering::Release);
-            let _ = self.child.kill();
-            if let Some(worker) = self.worker.take() {
-                let _ = worker.join();
-            }
-            let _ = self.child.wait();
-        }
     }
 
     #[derive(Debug, Default, Serialize, Deserialize)]
@@ -130,6 +104,18 @@ mod win_app {
         std::fs::create_dir_all(parent)?;
         std::fs::write(path, toml::to_string_pretty(settings)?)?;
         Ok(())
+    }
+
+    fn persist_user_paths(adb_executable: &str, scrcpy_executable: &str, diag: &DiagnosticsHub) {
+        let settings = UserAppSettings {
+            adb_executable: (!adb_executable.is_empty() && adb_executable != "adb")
+                .then(|| adb_executable.to_string()),
+            scrcpy_executable: (!scrcpy_executable.is_empty())
+                .then(|| scrcpy_executable.to_string()),
+        };
+        if let Err(err) = save_user_settings(&settings) {
+            diag.warn(Subsystem::Adb, format!("Не удалось сохранить пути ADB/scrcpy: {err}"));
+        }
     }
 
     fn locate_assets_dir() -> PathBuf {
@@ -229,16 +215,11 @@ mod win_app {
         let scrcpy_executable = adb_cfg.scrcpy_executable.clone();
         let (adb_session, encoded_rx) = AdbCaptureSession::spawn(adb_cfg, diagnostics.clone());
 
-        let use_scrcpy_source = Arc::new(AtomicBool::new(false));
-        let scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>> =
-            Arc::new(RwLock::new(None));
         let pipeline_worker = spawn_pipeline_worker(
             encoded_rx,
             Arc::clone(&pipeline_settings),
             Arc::clone(&vcam_enabled),
             Arc::clone(&latest_preview),
-            Arc::clone(&use_scrcpy_source),
-            Arc::clone(&scrcpy_frame),
             publisher,
             diagnostics.clone(),
             Arc::clone(&stop_pipeline),
@@ -250,8 +231,6 @@ mod win_app {
             pipeline_settings,
             vcam_enabled,
             latest_preview,
-            use_scrcpy_source,
-            scrcpy_frame,
             adb_session,
             adb_executable,
             scrcpy_executable,
@@ -272,8 +251,6 @@ mod win_app {
         settings_lock: Arc<RwLock<PipelineSettings>>,
         vcam_enabled: Arc<AtomicBool>,
         latest_preview: Arc<RwLock<Option<BgraFrame>>>,
-        use_scrcpy_source: Arc<AtomicBool>,
-        scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>>,
         publisher: Option<Arc<SharedFramePublisher>>,
         diag: DiagnosticsHub,
         stop_flag: Arc<AtomicBool>,
@@ -316,20 +293,10 @@ mod win_app {
                         }
                     }
 
-                    let external_frame = if use_scrcpy_source.load(Ordering::Acquire) {
-                        scrcpy_frame
-                            .read()
-                            .as_ref()
-                            .filter(|(_, ts)| ts.elapsed() < Duration::from_millis(1200))
-                            .map(|(frame, _)| Arc::clone(frame))
-                    } else {
-                        None
-                    };
-                    let adb_frame = last_live_frame
+                    let live_frame = last_live_frame
                         .as_ref()
                         .filter(|(_, ts)| ts.elapsed() < Duration::from_millis(1200))
                         .map(|(frame, _)| Arc::clone(frame));
-                    let live_frame = external_frame.or(adb_frame);
                     let live_source = live_frame.is_some();
 
                     // Пока ждём телефон, не прожигаем CPU генерацией тестовой таблицы на 60 FPS.
@@ -409,8 +376,6 @@ mod win_app {
         pipeline_settings: Arc<RwLock<PipelineSettings>>,
         vcam_enabled: Arc<AtomicBool>,
         latest_preview: Arc<RwLock<Option<BgraFrame>>>,
-        use_scrcpy_source: Arc<AtomicBool>,
-        scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>>,
         adb_session: AdbCaptureSession,
         adb_executable: String,
         scrcpy_executable: String,
@@ -473,9 +438,6 @@ mod win_app {
                 ui_state,
                 pipeline_settings,
                 vcam_enabled,
-                use_scrcpy_source,
-                scrcpy_frame,
-                scrcpy_capture: None,
                 adb_session,
                 diagnostics,
                 client_w: cw,
@@ -548,10 +510,17 @@ mod win_app {
                 }
             }
             UiAction::ToggleScrcpyCapture => {
-                if ctx.scrcpy_capture.is_some() {
-                    stop_scrcpy_capture(ctx);
+                if ctx.ui_state.scrcpy_capture_enabled {
+                    ctx.ui_state.scrcpy_capture_enabled = false;
+                    ctx.adb_session.update_config(|c| c.use_scrcpy_cli = false);
+                    ctx.adb_session.request_reconnect();
+                    ctx.diagnostics.info(Subsystem::Adb, "Headless scrcpy остановлен; возвращён обычный ADB Camera2 режим.");
+                } else if !Path::new(&ctx.ui_state.scrcpy_executable).is_file() {
+                    ctx.diagnostics.error(Subsystem::Adb, "Сначала выберите scrcpy.exe v2.7 и убедитесь, что рядом находится scrcpy-server.");
                 } else {
-                    start_scrcpy_capture(ctx);
+                    ctx.ui_state.scrcpy_capture_enabled = true;
+                    ctx.adb_session.update_config(|c| c.use_scrcpy_cli = true);
+                    ctx.diagnostics.info(Subsystem::Adb, "Включён прямой headless scrcpy Camera2: видеокадры идут в приложение без отдельного окна.");
                 }
             }
             UiAction::ToggleCameraFacing => {
