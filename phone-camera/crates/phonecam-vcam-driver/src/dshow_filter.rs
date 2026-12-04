@@ -23,10 +23,10 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use windows::core::{BOOL, GUID, HRESULT, IUnknown, Interface, PCWSTR, PWSTR, Result, implement};
+use windows::core::{GUID, HRESULT, IUnknown, Interface, PCWSTR, PWSTR, Result, implement};
 use windows::Win32::Foundation::{
-    E_FAIL, E_INVALIDARG, E_NOTIMPL, E_POINTER, E_UNEXPECTED, FALSE, RECT, SIZE, S_FALSE, S_OK,
-    TRUE,
+    BOOL, E_FAIL, E_INVALIDARG, E_NOTIMPL, E_POINTER, E_UNEXPECTED, FALSE, RECT, SIZE, S_FALSE,
+    S_OK, TRUE,
 };
 use windows::Win32::Graphics::Gdi::{BI_RGB, BITMAPINFOHEADER};
 use windows::Win32::Media::DirectShow::{
@@ -37,14 +37,15 @@ use windows::Win32::Media::DirectShow::{
     State_Stopped, VIDEO_STREAM_CONFIG_CAPS,
 };
 use windows::Win32::Media::IReferenceClock;
-use windows::Win32::Media::KernelStreaming::{
-    IKsPropertySet, IKsPropertySet_Impl, KSPROPERTY_SUPPORT_GET,
-};
+use windows::Win32::Media::KernelStreaming::{IKsPropertySet, IKsPropertySet_Impl};
 use windows::Win32::Media::MediaFoundation::{AM_MEDIA_TYPE, VIDEOINFOHEADER};
 use windows::Win32::System::Com::{
-    CLSID_MemoryAllocator, CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemAlloc, CoTaskMemFree,
-    IClassFactory, IClassFactory_Impl, IPersist_Impl,
+    CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemAlloc, CoTaskMemFree, IClassFactory,
+    IClassFactory_Impl, IPersist_Impl,
 };
+
+const KSPROPERTY_SUPPORT_GET: u32 = 1;
+const CLSID_MEMORY_ALLOCATOR: GUID = GUID::from_u128(0x1e651cc0_b199_11d0_8212_00c04fc32c45);
 
 pub static DLL_SERVER_LOCKS: AtomicU32 = AtomicU32::new(0);
 
@@ -233,6 +234,15 @@ struct PinRuntimeState {
     push_worker: Option<JoinHandle<()>>,
 }
 
+unsafe impl Send for PinRuntimeState {}
+
+struct SendablePushEndpoints {
+    allocator: IMemAllocator,
+    mem_input: IMemInputPin,
+}
+
+unsafe impl Send for SendablePushEndpoints {}
+
 #[implement(IPin, IAMStreamConfig, IKsPropertySet)]
 pub struct PhoneCameraCapturePin {
     state: Arc<Mutex<PinRuntimeState>>,
@@ -276,11 +286,15 @@ impl PhoneCameraCapturePin {
         let cap = guard.active_cap;
         let stop_flag = Arc::new(AtomicBool::new(false));
         guard.stop_push = Arc::clone(&stop_flag);
+        let endpoints = SendablePushEndpoints {
+            allocator,
+            mem_input,
+        };
 
         let worker = thread::Builder::new()
             .name("phonecam-dshow-push".into())
             .spawn(move || {
-                run_capture_push_loop(cap, allocator, mem_input, stop_flag);
+                run_capture_push_loop(cap, endpoints, stop_flag);
             })
             .map_err(|_| HRESULT::from(E_FAIL))?;
 
@@ -307,10 +321,11 @@ impl PhoneCameraCapturePin {
 
 fn run_capture_push_loop(
     cap: StreamCapability,
-    allocator: IMemAllocator,
-    mem_input: IMemInputPin,
+    endpoints: SendablePushEndpoints,
     stop_flag: Arc<AtomicBool>,
 ) {
+    let allocator = endpoints.allocator;
+    let mem_input = endpoints.mem_input;
     let frame_interval_100ns = (10_000_000u64 / cap.fps.max(1) as u64) as i64;
     let wait_ms = (1000 / cap.fps.max(1)).clamp(4, 33);
     let expected_bytes = cap.format.expected_byte_len(cap.width, cap.height);
@@ -420,7 +435,7 @@ impl IPin_Impl for PhoneCameraCapturePin_Impl {
             let mem_input: IMemInputPin = recv_pin.cast()?;
             let allocator: IMemAllocator = match mem_input.GetAllocator() {
                 Ok(a) => a,
-                Err(_) => CoCreateInstance(&CLSID_MemoryAllocator, None, CLSCTX_INPROC_SERVER)?,
+                Err(_) => CoCreateInstance(&CLSID_MEMORY_ALLOCATOR, None, CLSCTX_INPROC_SERVER)?,
             };
 
             let req = ALLOCATOR_PROPERTIES {
@@ -429,8 +444,7 @@ impl IPin_Impl for PhoneCameraCapturePin_Impl {
                 cbAlign: 16,
                 cbPrefix: 0,
             };
-            let mut actual = ALLOCATOR_PROPERTIES::default();
-            allocator.SetProperties(&req, &mut actual)?;
+            let _actual = allocator.SetProperties(&req)?;
             mem_input.NotifyAllocator(&allocator, FALSE)?;
 
             let mut guard = self.state.lock();
@@ -892,7 +906,8 @@ impl IMediaFilter_Impl for PhoneCameraSourceFilter_Impl {
         let mut rt = self.runtime.lock();
         if rt.state == State_Stopped {
             drop(rt);
-            self.pin_obj.bind_parent(self.cast::<IBaseFilter>()?);
+            self.pin_obj
+                .bind_parent(unsafe { self.cast::<IBaseFilter>()? });
             self.pin_obj.start_streaming()?;
             self.runtime.lock().state = State_Paused;
         } else {
@@ -902,7 +917,8 @@ impl IMediaFilter_Impl for PhoneCameraSourceFilter_Impl {
     }
 
     fn Run(&self, _tstart: i64) -> Result<()> {
-        self.pin_obj.bind_parent(self.cast::<IBaseFilter>()?);
+        self.pin_obj
+            .bind_parent(unsafe { self.cast::<IBaseFilter>()? });
         self.pin_obj.start_streaming()?;
         self.runtime.lock().state = State_Running;
         Ok(())
@@ -928,7 +944,8 @@ impl IMediaFilter_Impl for PhoneCameraSourceFilter_Impl {
 
 impl IBaseFilter_Impl for PhoneCameraSourceFilter_Impl {
     fn EnumPins(&self) -> Result<IEnumPins> {
-        self.pin_obj.bind_parent(self.cast::<IBaseFilter>()?);
+        self.pin_obj
+            .bind_parent(unsafe { self.cast::<IBaseFilter>()? });
         Ok(SinglePinEnumerator::new(self.pin_com.clone(), false).into())
     }
 

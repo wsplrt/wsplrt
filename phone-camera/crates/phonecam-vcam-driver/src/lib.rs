@@ -21,8 +21,10 @@ mod com_exports {
     use crate::registry::{register_server, unregister_server};
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicIsize, Ordering};
-    use windows::core::{BOOL, GUID, HRESULT, Interface};
-    use windows::Win32::Foundation::{CLASS_E_CLASSNOTAVAILABLE, E_POINTER, HMODULE, S_FALSE, S_OK};
+    use windows::core::{GUID, HRESULT, Interface};
+    use windows::Win32::Foundation::{
+        BOOL, CLASS_E_CLASSNOTAVAILABLE, E_POINTER, HMODULE, S_FALSE, S_OK,
+    };
     use windows::Win32::System::Com::IClassFactory;
 
     static DLL_INSTANCE: AtomicIsize = AtomicIsize::new(0);
