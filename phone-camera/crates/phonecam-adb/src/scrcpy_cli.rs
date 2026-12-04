@@ -11,21 +11,33 @@ use std::time::{Duration, Instant};
 
 pub struct ScrcpyServerChild {
     child: Child,
+    stdout_worker: Option<JoinHandle<Vec<u8>>>,
     stderr_worker: Option<JoinHandle<Vec<u8>>>,
 }
 
 impl ScrcpyServerChild {
     fn spawn(mut command: Command) -> std::io::Result<Self> {
-        command.stderr(Stdio::piped());
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = command.spawn()?;
+        let stdout = child.stdout.take().expect("piped child stdout");
         let stderr = child.stderr.take().expect("piped child stderr");
+        let stdout_worker = thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let mut reader = std::io::BufReader::new(stdout);
+            let _ = reader.read_to_end(&mut bytes);
+            bytes
+        });
         let stderr_worker = thread::spawn(move || {
             let mut bytes = Vec::new();
             let mut reader = std::io::BufReader::new(stderr);
             let _ = reader.read_to_end(&mut bytes);
             bytes
         });
-        Ok(Self { child, stderr_worker: Some(stderr_worker) })
+        Ok(Self {
+            child,
+            stdout_worker: Some(stdout_worker),
+            stderr_worker: Some(stderr_worker),
+        })
     }
 
     fn try_wait(&mut self) -> std::io::Result<Option<ExitStatus>> {
@@ -35,16 +47,35 @@ impl ScrcpyServerChild {
     pub(crate) fn stop_and_read_stderr(&mut self) -> String {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        self.read_stderr()
+        self.read_output()
     }
 
-    fn read_stderr(&mut self) -> String {
-        self.stderr_worker
+    fn read_output(&mut self) -> String {
+        let stdout = self
+            .stdout_worker
             .take()
             .and_then(|worker| worker.join().ok())
             .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
-            .filter(|text| !text.is_empty())
-            .unwrap_or_else(|| "нет вывода scrcpy-server".to_string())
+            .unwrap_or_default();
+        let stderr = self
+            .stderr_worker
+            .take()
+            .and_then(|worker| worker.join().ok())
+            .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
+            .unwrap_or_default();
+        let details = [
+            (!stdout.is_empty()).then(|| format!("stdout: {stdout}")),
+            (!stderr.is_empty()).then(|| format!("stderr: {stderr}")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" | ");
+        if details.is_empty() {
+            "нет вывода scrcpy-server".to_string()
+        } else {
+            details
+        }
     }
 }
 
@@ -52,6 +83,9 @@ impl Drop for ScrcpyServerChild {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        if let Some(worker) = self.stdout_worker.take() {
+            let _ = worker.join();
+        }
         if let Some(worker) = self.stderr_worker.take() {
             let _ = worker.join();
         }
@@ -151,7 +185,7 @@ pub fn open_stream(
     let deadline = Instant::now() + Duration::from_secs(8);
     let stream = loop {
         if let Some(status) = server.try_wait()? {
-            let server_log = server.read_stderr();
+            let server_log = server.read_output();
             bail!("scrcpy-server завершился до запуска видеотуннеля (код {status}): {server_log}");
         }
         match TcpStream::connect_timeout(&local_addr, Duration::from_millis(250)) {

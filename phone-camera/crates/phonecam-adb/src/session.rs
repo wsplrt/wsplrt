@@ -450,10 +450,14 @@ fn run_adb_loop(
                 while !stop_flag.load(Ordering::Acquire) && !restart_flag.load(Ordering::Acquire) {
                     match stream.read(&mut read_buf) {
                         Ok(0) => {
-                            diag.warn(
-                                Subsystem::Adb,
-                                format!("Видеопоток устройства {} закрыт (EOF).", device.serial),
-                            );
+                            let mut msg = format!("Видеопоток устройства {} закрыт (EOF).", device.serial);
+                            if let Some(server_guard) = server_guard.take() {
+                                if let Some(server_output) = server_guard.stop_and_collect() {
+                                    msg.push_str(&format!(" Вывод scrcpy-server: {server_output}"));
+                                }
+                            }
+                            diag.warn(Subsystem::Adb, &msg);
+                            diag.update_adb(|s| s.last_error = Some(msg));
                             break;
                         }
                         Ok(n) => {
