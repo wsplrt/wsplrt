@@ -258,14 +258,14 @@ pub(crate) fn connect_until_video_ready(
 
         let probe_result = candidate.as_ref().expect("candidate was connected").peek(&mut probe);
         match probe_result {
-            Ok(n) if n > 0 => {
-                let stream = candidate.take().expect("ready candidate exists");
-                let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
-                return Ok(stream);
-            }
             Ok(0) => {
                 candidate = None;
                 last_error = "удалённый сокет scrcpy закрыл соединение до первого видеобайта".into();
+            }
+            Ok(_) => {
+                let stream = candidate.take().expect("ready candidate exists");
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+                return Ok(stream);
             }
             Err(err) if matches!(err.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
                 // Соединение живо, но камера может ещё запускаться. Не закрываем его:
