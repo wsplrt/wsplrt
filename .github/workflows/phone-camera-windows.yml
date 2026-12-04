@@ -5,10 +5,12 @@ on:
   push:
     paths:
       - "phone-camera/**"
+      - "!phone-camera/releases/**"
       - ".github/workflows/phone-camera-windows.yml"
   pull_request:
     paths:
       - "phone-camera/**"
+      - "!phone-camera/releases/**"
       - ".github/workflows/phone-camera-windows.yml"
 
 env:
@@ -17,6 +19,8 @@ env:
 jobs:
   build-windows-x64:
     name: Windows x86_64 MSVC (Direct2D UI + DirectShow Phone camera)
+    permissions:
+      contents: write
     runs-on: windows-latest
     defaults:
       run:
@@ -25,6 +29,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
 
       - name: Install Rust stable toolchain (x86_64-pc-windows-msvc)
         uses: dtolnay/rust-toolchain@stable
@@ -74,10 +81,13 @@ jobs:
             exit $code
           }
 
-      - name: Stage portable distribution bundle
+      - name: Package portable ZIP archive & SHA-256 manifest
         shell: pwsh
         run: |
+          if (Test-Path dist) { Remove-Item -Recurse -Force dist }
           New-Item -ItemType Directory -Force -Path dist/phone-camera | Out-Null
+          New-Item -ItemType Directory -Force -Path releases | Out-Null
+
           Copy-Item target/release/phone-camera.exe dist/phone-camera/
           Copy-Item target/release/phone_camera_vcam.dll dist/phone-camera/
           Copy-Item -Recurse assets dist/phone-camera/assets
@@ -85,8 +95,40 @@ jobs:
           Copy-Item -Recurse scripts dist/phone-camera/scripts
           Copy-Item README.md dist/phone-camera/README.md
 
+          $zipPath = "releases/phone-camera-windows-x64.zip"
+          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+          Compress-Archive -Path "dist/phone-camera/*" -DestinationPath $zipPath -CompressionLevel Optimal -Force
+
+          $exeHash = (Get-FileHash -Algorithm SHA256 "dist/phone-camera/phone-camera.exe").Hash.ToLower()
+          $dllHash = (Get-FileHash -Algorithm SHA256 "dist/phone-camera/phone_camera_vcam.dll").Hash.ToLower()
+          $zipHash = (Get-FileHash -Algorithm SHA256 $zipPath).Hash.ToLower()
+          $zipSize = (Get-Item $zipPath).Length
+
+          @(
+            "$zipHash  phone-camera-windows-x64.zip ($zipSize bytes)"
+            "$exeHash  phone-camera.exe"
+            "$dllHash  phone_camera_vcam.dll"
+          ) | Set-Content -Encoding utf8 "releases/SHA256SUMS.txt"
+
+          Get-Content "releases/SHA256SUMS.txt"
+
+      - name: Commit & push compiled archive to branch
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add phone-camera/releases/phone-camera-windows-x64.zip phone-camera/releases/SHA256SUMS.txt
+          git status --short
+          $staged = git diff --cached --name-only
+          if ($staged) {
+            git commit -m "chore(phone-camera): publish Windows x64 release archive [skip ci]"
+            git push origin "HEAD:${{ github.ref_name }}"
+          }
+
       - name: Upload Windows x64 artifact
         uses: actions/upload-artifact@v4
         with:
           name: phone-camera-windows-x64
-          path: phone-camera/dist/phone-camera
+          path: phone-camera/releases/phone-camera-windows-x64.zip
