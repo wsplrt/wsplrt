@@ -28,8 +28,17 @@ fn main() -> Result<()> {
 
 #[cfg(windows)]
 mod win_app {
+    #[path = "scrcpy_capture.rs"]
+    mod scrcpy_capture;
+    #[path = "path_dialog.rs"]
+    mod path_dialog;
+    #[path = "scrcpy_actions.rs"]
+    mod scrcpy_actions;
+
+    use scrcpy_actions::{persist_user_paths, start_scrcpy_capture, stop_scrcpy_capture};
     use anyhow::{Context, Result};
     use crossbeam_channel::Receiver;
+    use path_dialog::choose_executable;
     use parking_lot::RwLock;
     use phonecam_adb::{AdbCaptureConfig, AdbCaptureSession, CameraFacing, EncodedVideoChunk, TransportMode};
     use phonecam_diagnostics::{DiagnosticsHub, Subsystem};
@@ -40,12 +49,12 @@ mod win_app {
     use phonecam_vcam_ipc::{
         SharedFramePublisher, VCAM_CLSID_STR, VCAM_DEVICE_NAME, check_vcam_com_registered,
     };
-    use std::ffi::c_void;
+    use serde::{Deserialize, Serialize};
     use std::path::{Path, PathBuf};
-    use std::process::Command;
+    use std::process::{Child, Command};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
-    use std::thread;
+    use std::thread::{self, JoinHandle};
     use std::time::{Duration, Instant};
     use windows::core::w;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -56,22 +65,71 @@ mod win_app {
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW,
-        GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, LoadIconW, MSG, PM_REMOVE,
-        PeekMessageW, PostQuitMessage, RegisterClassExW, SW_SHOW, SetWindowLongPtrW, ShowWindow,
-        TranslateMessage, WINDOW_EX_STYLE, WM_DESTROY, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_LBUTTONUP,
-        WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SIZE, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
+        CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW,
+        DispatchMessageW, GetClientRect, GetWindowLongPtrW, GWLP_USERDATA, IDC_ARROW, LoadCursorW,
+        LoadIconW, MSG, PM_REMOVE, PeekMessageW, PostQuitMessage, RegisterClassExW,
+        SetWindowLongPtrW, ShowWindow, SW_SHOW, TranslateMessage, WINDOW_EX_STYLE, WM_DESTROY,
+        WM_ERASEBKGND, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT,
+        WM_SIZE, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
     };
 
     struct WindowSharedContext {
+        hwnd: HWND,
         renderer: Option<Direct2dStudioRenderer>,
         ui_state: StudioUiState,
         pipeline_settings: Arc<RwLock<PipelineSettings>>,
         vcam_enabled: Arc<AtomicBool>,
+        use_scrcpy_source: Arc<AtomicBool>,
+        scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>>,
+        scrcpy_capture: Option<ScrcpyCapture>,
         adb_session: AdbCaptureSession,
         diagnostics: DiagnosticsHub,
         client_w: u32,
         client_h: u32,
+    }
+
+    struct ScrcpyCapture {
+        child: Child,
+        stop: Arc<AtomicBool>,
+        worker: Option<JoinHandle<()>>,
+    }
+
+    impl Drop for ScrcpyCapture {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::Release);
+            let _ = self.child.kill();
+            if let Some(worker) = self.worker.take() {
+                let _ = worker.join();
+            }
+            let _ = self.child.wait();
+        }
+    }
+
+    #[derive(Debug, Default, Serialize, Deserialize)]
+    struct UserAppSettings {
+        adb_executable: Option<String>,
+        scrcpy_executable: Option<String>,
+    }
+
+    fn user_settings_path() -> Option<PathBuf> {
+        std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .map(|p| p.join("PhoneCamera").join("settings.toml"))
+    }
+
+    fn load_user_settings() -> UserAppSettings {
+        user_settings_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| toml::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    fn save_user_settings(settings: &UserAppSettings) -> Result<()> {
+        let path = user_settings_path().context("APPDATA is not defined")?;
+        let parent = path.parent().context("settings path has no parent")?;
+        std::fs::create_dir_all(parent)?;
+        std::fs::write(path, toml::to_string_pretty(settings)?)?;
+        Ok(())
     }
 
     fn locate_assets_dir() -> PathBuf {
@@ -159,14 +217,28 @@ mod win_app {
         let latest_preview: Arc<RwLock<Option<BgraFrame>>> = Arc::new(RwLock::new(None));
         let stop_pipeline = Arc::new(AtomicBool::new(false));
 
-        let adb_cfg = AdbCaptureConfig::default();
+        let user_settings = load_user_settings();
+        let mut adb_cfg = AdbCaptureConfig::default();
+        if let Some(path) = &user_settings.adb_executable {
+            adb_cfg.adb_executable = path.clone();
+        }
+        if let Some(path) = &user_settings.scrcpy_executable {
+            adb_cfg.scrcpy_executable = path.clone();
+        }
+        let adb_executable = adb_cfg.adb_executable.clone();
+        let scrcpy_executable = adb_cfg.scrcpy_executable.clone();
         let (adb_session, encoded_rx) = AdbCaptureSession::spawn(adb_cfg, diagnostics.clone());
 
+        let use_scrcpy_source = Arc::new(AtomicBool::new(false));
+        let scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>> =
+            Arc::new(RwLock::new(None));
         let pipeline_worker = spawn_pipeline_worker(
             encoded_rx,
             Arc::clone(&pipeline_settings),
             Arc::clone(&vcam_enabled),
             Arc::clone(&latest_preview),
+            Arc::clone(&use_scrcpy_source),
+            Arc::clone(&scrcpy_frame),
             publisher,
             diagnostics.clone(),
             Arc::clone(&stop_pipeline),
@@ -178,7 +250,11 @@ mod win_app {
             pipeline_settings,
             vcam_enabled,
             latest_preview,
+            use_scrcpy_source,
+            scrcpy_frame,
             adb_session,
+            adb_executable,
+            scrcpy_executable,
             diagnostics,
         );
 
@@ -196,6 +272,8 @@ mod win_app {
         settings_lock: Arc<RwLock<PipelineSettings>>,
         vcam_enabled: Arc<AtomicBool>,
         latest_preview: Arc<RwLock<Option<BgraFrame>>>,
+        use_scrcpy_source: Arc<AtomicBool>,
+        scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>>,
         publisher: Option<Arc<SharedFramePublisher>>,
         diag: DiagnosticsHub,
         stop_flag: Arc<AtomicBool>,
@@ -219,7 +297,7 @@ mod win_app {
                     Some(watermark_png.as_path()),
                 );
 
-                let mut last_live_frame: Option<(BgraFrame, Instant)> = None;
+                let mut last_live_frame: Option<(Arc<BgraFrame>, Instant)> = None;
                 let mut tick = 0u64;
                 let start_ts = Instant::now();
                 let mut reg_probe_timer = Instant::now();
@@ -227,43 +305,51 @@ mod win_app {
                 while !stop_flag.load(Ordering::Acquire) {
                     let frame_start = Instant::now();
                     let cfg = settings_lock.read().clone();
-                    let live_source = last_live_frame
-                        .as_ref()
-                        .is_some_and(|(_, ts)| ts.elapsed() < Duration::from_millis(1200));
-                    // Пока ждём телефон, не прожигаем CPU генерацией тестовой таблицы на 60 FPS.
-                    let effective_fps = if live_source { cfg.output_fps.max(15) } else { 10 };
-                    let frame_budget = Duration::from_micros(1_000_000 / effective_fps as u64);
 
-                    // Вычитываем все накопившиеся H.264 пакеты из ADB без роста задержки
+                    // Вычитываем все накопившиеся H.264 пакеты из обычного ADB режима.
                     while let Ok(chunk) = encoded_rx.try_recv() {
                         if let Some(dec) = &mut h264 {
                             let frames = dec.push_bytes(&chunk.data);
                             if let Some(newest) = frames.into_iter().last() {
-                                last_live_frame = Some((newest, Instant::now()));
+                                last_live_frame = Some((Arc::new(newest), Instant::now()));
                             }
                         }
                     }
 
+                    let external_frame = if use_scrcpy_source.load(Ordering::Acquire) {
+                        scrcpy_frame
+                            .read()
+                            .as_ref()
+                            .filter(|(_, ts)| ts.elapsed() < Duration::from_millis(1200))
+                            .map(|(frame, _)| Arc::clone(frame))
+                    } else {
+                        None
+                    };
+                    let adb_frame = last_live_frame
+                        .as_ref()
+                        .filter(|(_, ts)| ts.elapsed() < Duration::from_millis(1200))
+                        .map(|(frame, _)| Arc::clone(frame));
+                    let live_frame = external_frame.or(adb_frame);
+                    let live_source = live_frame.is_some();
+
+                    // Пока ждём телефон, не прожигаем CPU генерацией тестовой таблицы на 60 FPS.
+                    let effective_fps = if live_source { cfg.output_fps.max(15) } else { 10 };
+                    let frame_budget = Duration::from_micros(1_000_000 / effective_fps as u64);
                     let standby_frame = if live_source {
                         None
                     } else {
-                        Some(BgraFrame::generate_standby_pattern(
+                        Some(Arc::new(BgraFrame::generate_standby_pattern(
                             cfg.output_width,
                             cfg.output_height,
                             tick,
-                        ))
+                        )))
                     };
-                    // Не копируем весь BGRA кадр (до 8 МБ) каждый цикл: декодированный кадр
-                    // используется по ссылке до появления следующего кадра.
-                    let source_frame = last_live_frame
-                        .as_ref()
-                        .filter(|(_, ts)| ts.elapsed() < Duration::from_millis(1200))
-                        .map(|(frame, _)| frame)
-                        .or(standby_frame.as_ref())
+                    let source_frame = live_frame
+                        .or(standby_frame)
                         .expect("live or standby frame must be available");
 
                     let (preview_bgra, vcam_bytes, stride) =
-                        processor.process_frame(source_frame, &cfg);
+                        processor.process_frame(&source_frame, &cfg);
 
                     let stream_on = vcam_enabled.load(Ordering::Acquire);
                     if let Some(pub_ipc) = &publisher {
@@ -323,7 +409,11 @@ mod win_app {
         pipeline_settings: Arc<RwLock<PipelineSettings>>,
         vcam_enabled: Arc<AtomicBool>,
         latest_preview: Arc<RwLock<Option<BgraFrame>>>,
+        use_scrcpy_source: Arc<AtomicBool>,
+        scrcpy_frame: Arc<RwLock<Option<(Arc<BgraFrame>, Instant)>>>,
         adb_session: AdbCaptureSession,
+        adb_executable: String,
+        scrcpy_executable: String,
         diagnostics: DiagnosticsHub,
     ) -> Result<()> {
         unsafe {
@@ -374,11 +464,18 @@ mod win_app {
 
             let renderer = Direct2dStudioRenderer::new(hwnd, cw, ch, assets_root)?;
 
+            let mut ui_state = StudioUiState::default();
+            ui_state.adb_executable = adb_executable;
+            ui_state.scrcpy_executable = scrcpy_executable;
             let mut ctx = Box::new(WindowSharedContext {
+                hwnd,
                 renderer: Some(renderer),
-                ui_state: StudioUiState::default(),
+                ui_state,
                 pipeline_settings,
                 vcam_enabled,
+                use_scrcpy_source,
+                scrcpy_frame,
+                scrcpy_capture: None,
                 adb_session,
                 diagnostics,
                 client_w: cw,
@@ -431,6 +528,31 @@ mod win_app {
                 );
                 let br_bps = (ctx.ui_state.adb_bitrate_mbps * 1_000_000.0) as u32;
                 ctx.adb_session.update_config(|c| c.bitrate_bps = br_bps);
+            }
+            UiAction::ChooseAdbExecutable => {
+                if let Some(path) = choose_executable(ctx.hwnd, &ctx.ui_state.adb_executable, "Выберите adb.exe") {
+                    ctx.ui_state.adb_executable = path.to_string_lossy().into_owned();
+                    let value = ctx.ui_state.adb_executable.clone();
+                    ctx.adb_session.update_config(|c| c.adb_executable = value.clone());
+                    persist_user_paths(&ctx.ui_state.adb_executable, &ctx.ui_state.scrcpy_executable, &ctx.diagnostics);
+                    ctx.diagnostics.info(Subsystem::Adb, format!("ADB executable: {value}"));
+                }
+            }
+            UiAction::ChooseScrcpyExecutable => {
+                if let Some(path) = choose_executable(ctx.hwnd, &ctx.ui_state.scrcpy_executable, "Выберите scrcpy.exe") {
+                    ctx.ui_state.scrcpy_executable = path.to_string_lossy().into_owned();
+                    let value = ctx.ui_state.scrcpy_executable.clone();
+                    ctx.adb_session.update_config(|c| c.scrcpy_executable = value.clone());
+                    persist_user_paths(&ctx.ui_state.adb_executable, &ctx.ui_state.scrcpy_executable, &ctx.diagnostics);
+                    ctx.diagnostics.info(Subsystem::Adb, format!("scrcpy.exe: {value}"));
+                }
+            }
+            UiAction::ToggleScrcpyCapture => {
+                if ctx.scrcpy_capture.is_some() {
+                    stop_scrcpy_capture(ctx);
+                } else {
+                    start_scrcpy_capture(ctx);
+                }
             }
             UiAction::ToggleCameraFacing => {
                 ctx.ui_state.adb_facing = match ctx.ui_state.adb_facing {

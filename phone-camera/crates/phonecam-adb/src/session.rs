@@ -41,6 +41,10 @@ pub enum TransportMode {
 pub struct AdbCaptureConfig {
     pub adb_server_addr: String,
     pub adb_executable: String,
+    /// Путь к scrcpy.exe; если пуст, внешний режим захвата отключён.
+    pub scrcpy_executable: String,
+    /// Внешний режим запускает scrcpy.exe вместо стандартного ADB scrcpy-server клиента.
+    pub use_scrcpy_client: bool,
     pub preferred_serial: String,
     pub transport_mode: TransportMode,
     pub tcpip_endpoint: String,
@@ -60,6 +64,8 @@ impl Default for AdbCaptureConfig {
         Self {
             adb_server_addr: "127.0.0.1:5037".to_string(),
             adb_executable: "adb".to_string(),
+            scrcpy_executable: String::new(),
+            use_scrcpy_client: false,
             preferred_serial: String::new(),
             transport_mode: TransportMode::Auto,
             tcpip_endpoint: "192.168.1.50:5555".to_string(),
@@ -313,6 +319,16 @@ fn run_adb_loop(
     while !stop_flag.load(Ordering::Acquire) {
         restart_flag.store(false, Ordering::Release);
         let cfg = cfg_lock.read().clone();
+        if cfg.use_scrcpy_client {
+            diag.update_adb(|s| {
+                s.session_active = false;
+                s.bitrate_kbps = 0;
+                s.measured_fps = 0.0;
+                s.last_error = None;
+            });
+            sleep_interruptible(&stop_flag, &restart_flag, 250);
+            continue;
+        }
 
         diag.update_adb(|s| {
             s.server_addr.clone_from(&cfg.adb_server_addr);

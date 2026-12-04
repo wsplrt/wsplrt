@@ -759,6 +759,52 @@ impl Direct2dStudioRenderer {
                 ui,
                 settings,
             );
+            y += 42.0;
+        }
+
+        if y + 88.0 <= body.bottom {
+            let adb_label = if ui.adb_executable.is_empty() || ui.adb_executable == "adb" {
+                "ADB: поиск в PATH".to_string()
+            } else {
+                format!("ADB: {}", ui.adb_executable)
+            };
+            let scrcpy_label = if ui.scrcpy_executable.is_empty() {
+                "scrcpy.exe: не выбран".to_string()
+            } else {
+                format!("scrcpy: {}", ui.scrcpy_executable)
+            };
+            self.draw_text(
+                &adb_label,
+                UiRect::from_xywh(body.left, y, body.width(), 16.0),
+                &self.font_mono,
+                &self.brush_text_muted,
+            );
+            y += 16.0;
+            self.draw_text(
+                &scrcpy_label,
+                UiRect::from_xywh(body.left, y, body.width(), 16.0),
+                &self.font_mono,
+                &self.brush_text_muted,
+            );
+            y += 18.0;
+            let gap = 6.0;
+            let half = (body.width() - gap) * 0.5;
+            let adb_btn = UiRect::from_xywh(body.left, y, half, 28.0);
+            let scrcpy_btn = UiRect::from_xywh(body.left + half + gap, y, half, 28.0);
+            self.draw_atlas_button(adb_btn, "Путь к adb.exe…", Some(IconKey::Gear), ui);
+            self.draw_atlas_button(scrcpy_btn, "scrcpy.exe + server…", Some(IconKey::Gear), ui);
+            ui.button_hits.push(HitRegionButton { rect: adb_btn, action: UiAction::ChooseAdbExecutable });
+            ui.button_hits.push(HitRegionButton { rect: scrcpy_btn, action: UiAction::ChooseScrcpyExecutable });
+            y += 32.0;
+
+            let external_btn = UiRect::from_xywh(body.left, y, body.width(), 30.0);
+            let external_label = if ui.scrcpy_capture_enabled {
+                "Остановить scrcpy и вернуться к ADB"
+            } else {
+                "Захват камеры через scrcpy.exe"
+            };
+            self.draw_atlas_button(external_btn, external_label, Some(IconKey::Video), ui);
+            ui.button_hits.push(HitRegionButton { rect: external_btn, action: UiAction::ToggleScrcpyCapture });
         }
     }
 
