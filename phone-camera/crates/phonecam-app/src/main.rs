@@ -28,11 +28,11 @@ fn main() -> Result<()> {
 
 #[cfg(windows)]
 mod win_app {
-    #[path = "scrcpy_capture.rs"]
+    #[path = "../scrcpy_capture.rs"]
     mod scrcpy_capture;
-    #[path = "path_dialog.rs"]
+    #[path = "../path_dialog.rs"]
     mod path_dialog;
-    #[path = "scrcpy_actions.rs"]
+    #[path = "../scrcpy_actions.rs"]
     mod scrcpy_actions;
 
     use scrcpy_actions::{persist_user_paths, start_scrcpy_capture, stop_scrcpy_capture};
