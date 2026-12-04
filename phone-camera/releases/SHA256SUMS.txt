@@ -1,0 +1,3 @@
+aeb0af6a16de31a87acb779b7ad8490f98612feb20821e64cddb78d4b94e3c2d  phone-camera-windows-x64.zip (979768 bytes)
+6189c575a500d0fd0ce3555e117309f3f4d97257e1d797e139c56e826efd2b11  phone-camera.exe
+97de0414f787c6b15cce4415d466d674b7ddd4f97ab3738e725fad6961cb850d  phone_camera_vcam.dll
