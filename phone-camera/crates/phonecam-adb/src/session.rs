@@ -231,6 +231,59 @@ impl ServerGuard {
     }
 }
 
+pub(crate) fn connect_until_video_ready(
+    local_addr: SocketAddr,
+    timeout: Duration,
+) -> Result<TcpStream> {
+    let deadline = Instant::now() + timeout;
+    let mut candidate: Option<TcpStream> = None;
+    let mut last_error = "ADB forward ещё не подключён".to_string();
+    let mut probe = [0u8; 1];
+
+    while Instant::now() < deadline {
+        if candidate.is_none() {
+            match TcpStream::connect_timeout(&local_addr, Duration::from_millis(250)) {
+                Ok(stream) => {
+                    let _ = stream.set_nodelay(true);
+                    let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
+                    candidate = Some(stream);
+                }
+                Err(err) => {
+                    last_error = err.to_string();
+                    thread::sleep(Duration::from_millis(100));
+                    continue;
+                }
+            }
+        }
+
+        let probe_result = candidate.as_ref().expect("candidate was connected").peek(&mut probe);
+        match probe_result {
+            Ok(n) if n > 0 => {
+                let stream = candidate.take().expect("ready candidate exists");
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+                return Ok(stream);
+            }
+            Ok(0) => {
+                candidate = None;
+                last_error = "удалённый сокет scrcpy закрыл соединение до первого видеобайта".into();
+            }
+            Err(err) if matches!(err.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
+                // Соединение живо, но камера может ещё запускаться. Не закрываем его:
+                // scrcpy-server принимает только одного клиента за запуск.
+                continue;
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => {
+                candidate = None;
+                last_error = err.to_string();
+            }
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    bail!("Видеопоток через ADB forward не начал отдавать данные за {timeout:?}: {last_error}")
+}
+
 fn open_camera_h264_stream(
     client: &AdbWireClient,
     device: &AdbDeviceInfo,
@@ -271,35 +324,29 @@ fn open_camera_h264_stream(
             let local_addr: SocketAddr = format!("127.0.0.1:{}", cfg.local_forward_port)
                 .parse()
                 .unwrap();
-            let connect_deadline = Instant::now() + Duration::from_secs(4);
-            while Instant::now() < connect_deadline {
-                match TcpStream::connect_timeout(&local_addr, Duration::from_millis(350)) {
-                    Ok(forwarded) => {
-                        let _ = forwarded.set_nodelay(true);
-                        // Camera2 иногда выдаёт первый кадр только после прогрева сенсора.
-                        // Таймаут читаемого сокета обрабатывается как отсутствие кадра, а не EOF.
-                        let _ = forwarded.set_read_timeout(Some(Duration::from_secs(1)));
-                        diag.info(
-                            Subsystem::Adb,
-                            format!(
-                                "Camera2 H.264 туннель настроен на tcp:{} ({}x{} @ {} FPS, {} Мбит/с); ожидаю первый кадр",
-                                cfg.local_forward_port,
-                                cfg.capture_width,
-                                cfg.capture_height,
-                                cfg.target_fps,
-                                cfg.bitrate_bps / 1_000_000
-                            ),
-                        );
-                        return Ok((forwarded, Some(ServerGuard::AdbShell(server_guard))));
-                    }
-                    Err(_) => thread::sleep(Duration::from_millis(100)),
+            match connect_until_video_ready(local_addr, Duration::from_secs(12)) {
+                Ok(forwarded) => {
+                    diag.info(
+                        Subsystem::Adb,
+                        format!(
+                            "Получены данные Camera2 H.264 через tcp:{} ({}x{} @ {} FPS, {} Мбит/с).",
+                            cfg.local_forward_port,
+                            cfg.capture_width,
+                            cfg.capture_height,
+                            cfg.target_fps,
+                            cfg.bitrate_bps / 1_000_000
+                        ),
+                    );
+                    return Ok((forwarded, Some(ServerGuard::AdbShell(server_guard))));
+                }
+                Err(err) => {
+                    drop(server_guard);
+                    diag.warn(
+                        Subsystem::Adb,
+                        format!("Camera2 не выдал видеоданные через ADB forward; пробую резервный захват: {err}"),
+                    );
                 }
             }
-            drop(server_guard);
-            diag.warn(
-                Subsystem::Adb,
-                "Camera2 tunnel не открылся за 4 с; проверяю резервный режим захвата.",
-            );
         }
     }
 
@@ -566,6 +613,34 @@ fn run_adb_loop(
         );
         sleep_interruptible(&stop_flag, &restart_flag, backoff_ms);
         backoff_ms = (backoff_ms * 2).min(cfg.reconnect_max_ms.max(1000));
+    }
+}
+
+#[cfg(test)]
+mod stream_ready_tests {
+    use super::connect_until_video_ready;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+    use std::time::Duration;
+
+    #[test]
+    fn retries_forward_socket_that_eofs_before_server_is_ready() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind test listener");
+        let address = listener.local_addr().expect("get test listener address");
+        let server = thread::spawn(move || {
+            let (early, _) = listener.accept().expect("accept early forward connection");
+            drop(early);
+            let (mut ready, _) = listener.accept().expect("accept ready forward connection");
+            ready.write_all(&[0, 0, 1, 0x65]).expect("write mock H.264 data");
+        });
+
+        let mut stream = connect_until_video_ready(address, Duration::from_secs(3))
+            .expect("wait through early EOF for first video byte");
+        let mut bytes = [0u8; 4];
+        stream.read_exact(&mut bytes).expect("read mocked H.264 data");
+        assert_eq!(bytes, [0, 0, 1, 0x65]);
+        server.join().expect("mock server thread");
     }
 }
 

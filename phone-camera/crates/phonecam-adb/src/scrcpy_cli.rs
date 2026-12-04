@@ -7,7 +7,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub struct ScrcpyServerChild {
     child: Child,
@@ -182,23 +182,17 @@ pub fn open_stream(
         .with_context(|| format!("Не удалось запустить headless scrcpy-server через '{}'", cfg.adb_executable))?;
 
     let local_addr: SocketAddr = format!("127.0.0.1:{local_port}").parse().expect("valid ADB forward address");
-    let deadline = Instant::now() + Duration::from_secs(8);
-    let stream = loop {
-        if let Some(status) = server.try_wait()? {
-            let server_log = server.read_output();
-            bail!("scrcpy-server завершился до запуска видеотуннеля (код {status}): {server_log}");
-        }
-        match TcpStream::connect_timeout(&local_addr, Duration::from_millis(250)) {
-            Ok(stream) => break stream,
-            Err(_) if Instant::now() < deadline => thread::sleep(Duration::from_millis(100)),
-            Err(err) => {
-                let server_log = server.stop_and_read_stderr();
-                bail!("scrcpy-server не открыл ADB-туннель за 8 секунд: {err}; вывод сервера: {server_log}");
-            }
+    let stream = match crate::session::connect_until_video_ready(local_addr, Duration::from_secs(12)) {
+        Ok(stream) => stream,
+        Err(err) => {
+            let status = server
+                .try_wait()?
+                .map(|status| format!("scrcpy-server завершился с кодом {status}"))
+                .unwrap_or_else(|| "adb shell ещё работал".to_string());
+            let server_log = server.stop_and_read_stderr();
+            bail!("Не удалось получить первый H.264 байт из headless scrcpy за 12 секунд ({status}): {err}; вывод сервера: {server_log}");
         }
     };
-    let _ = stream.set_nodelay(true);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
-    diag.info(Subsystem::Adb, "Подключён прямой headless scrcpy Camera2 H.264 поток (без окна scrcpy).");
+    diag.info(Subsystem::Adb, "Получены первые H.264 данные прямого headless scrcpy Camera2 потока (без окна scrcpy).");
     Ok((stream, server))
 }
