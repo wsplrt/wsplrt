@@ -214,7 +214,10 @@ fn open_camera_h264_stream(
     diag: &DiagnosticsHub,
 ) -> Result<(TcpStream, Option<TcpStream>)> {
     // 1. Попытка запуска низколатентного Camera2 H.264 потока через scrcpy-server (если jar на устройстве)
-    let abstract_sock = "phonecam_stream";
+    // scrcpy-server v2.7 hardcodes the localabstract socket to "scrcpy"
+    // when no scid is provided (see DesktopConnection::SOCKET_NAME_PREFIX).
+    // A custom name here makes adb forward accept TCP but the remote socket closes (EOF).
+    let abstract_sock = "scrcpy";
     if client
         .setup_forward(device.serial.as_str(), cfg.local_forward_port, abstract_sock)
         .is_ok()
