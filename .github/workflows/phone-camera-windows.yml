@@ -11,6 +11,9 @@ on:
       - "phone-camera/**"
       - ".github/workflows/phone-camera-windows.yml"
 
+env:
+  CARGO_TERM_COLOR: never
+
 jobs:
   build-windows-x64:
     name: Windows x86_64 MSVC (Direct2D UI + DirectShow Phone camera)
@@ -33,39 +36,41 @@ jobs:
         with:
           workspaces: phone-camera
 
-      - name: Typecheck & compile workspace with GitHub annotations
+      - name: Typecheck & compile workspace
         shell: pwsh
         run: |
-          $out = cargo check --workspace --tests --message-format=github 2>&1
+          $out = cargo check --workspace --tests --message-format=short 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
-            $summary = ($out | Select-Object -Last 25) -join " | "
-            Write-Host "::error title=CargoCheckFailed::$summary"
+            $errs = ($out | Where-Object { $_ -match "error" } | Select-Object -First 30) -join " || "
+            if (-not $errs) { $errs = ($out | Select-Object -Last 25) -join " || " }
+            Write-Host "::error title=CargoCheckFailed::$errs"
             exit $code
           }
 
       - name: Run unit tests across workspace
         shell: pwsh
         run: |
-          $out = cargo test --workspace 2>&1
+          $out = cargo test --workspace --message-format=short 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
-            $summary = ($out | Select-Object -Last 25) -join " | "
-            Write-Host "::error title=CargoTestFailed::$summary"
+            $errs = ($out | Select-Object -Last 30) -join " || "
+            Write-Host "::error title=CargoTestFailed::$errs"
             exit $code
           }
 
       - name: Build release binaries (phone-camera.exe + phone_camera_vcam.dll)
         shell: pwsh
         run: |
-          $out = cargo build --workspace --release --message-format=github 2>&1
+          $out = cargo build --workspace --release --message-format=short 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
-            $summary = ($out | Select-Object -Last 25) -join " | "
-            Write-Host "::error title=CargoBuildFailed::$summary"
+            $errs = ($out | Where-Object { $_ -match "error" } | Select-Object -First 30) -join " || "
+            if (-not $errs) { $errs = ($out | Select-Object -Last 25) -join " || " }
+            Write-Host "::error title=CargoBuildFailed::$errs"
             exit $code
           }
 
