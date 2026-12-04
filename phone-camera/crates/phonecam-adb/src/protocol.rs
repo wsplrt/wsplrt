@@ -162,6 +162,15 @@ impl AdbWireClient {
     }
 
     pub fn setup_forward(&self, serial: &str, local_port: u16, abstract_name: &str) -> Result<()> {
+        // ADB сохраняет port-forward после закрытия приложения. Удаляем возможный старый
+        // маршрут на тот же порт (например, phonecam_stream из предыдущей версии), иначе
+        // новая сессия может тихо уйти в screenrecord fallback.
+        if let Ok(mut remove_sock) = self.connect_socket() {
+            let _ = Self::send_and_expect_okay(
+                &mut remove_sock,
+                &format!("host-serial:{serial}:killforward:tcp:{local_port}"),
+            );
+        }
         let mut sock = self.connect_socket()?;
         let cmd = format!(
             "host-serial:{serial}:forward:tcp:{local_port};localabstract:{abstract_name}"
