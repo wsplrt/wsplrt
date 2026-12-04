@@ -33,11 +33,41 @@ jobs:
         with:
           workspaces: phone-camera
 
+      - name: Typecheck & compile workspace with GitHub annotations
+        shell: pwsh
+        run: |
+          $out = cargo check --workspace --tests --message-format=github 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $summary = ($out | Select-Object -Last 25) -join " | "
+            Write-Host "::error title=CargoCheckFailed::$summary"
+            exit $code
+          }
+
       - name: Run unit tests across workspace
-        run: cargo test --workspace
+        shell: pwsh
+        run: |
+          $out = cargo test --workspace 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $summary = ($out | Select-Object -Last 25) -join " | "
+            Write-Host "::error title=CargoTestFailed::$summary"
+            exit $code
+          }
 
       - name: Build release binaries (phone-camera.exe + phone_camera_vcam.dll)
-        run: cargo build --workspace --release
+        shell: pwsh
+        run: |
+          $out = cargo build --workspace --release --message-format=github 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $summary = ($out | Select-Object -Last 25) -join " | "
+            Write-Host "::error title=CargoBuildFailed::$summary"
+            exit $code
+          }
 
       - name: Stage portable distribution bundle
         shell: pwsh
