@@ -929,14 +929,12 @@ impl Direct2dStudioRenderer {
 
         let line_h = 17.0;
         let max_lines = ((log_box.height() - 8.0) / line_h).floor().max(1.0) as usize;
-        let entries = diag.filtered_entries(max_lines + ui.console_scroll_offset);
-        let visible_slice = if entries.len() > max_lines {
-            let end = entries.len().saturating_sub(ui.console_scroll_offset).max(max_lines);
-            let start = end.saturating_sub(max_lines);
-            &entries[start..end.min(entries.len())]
-        } else {
-            &entries[..]
-        };
+        let entries = diag.filtered_entries(2500);
+        ui.console_scroll_max = entries.len().saturating_sub(max_lines);
+        ui.console_scroll_offset = ui.console_scroll_offset.min(ui.console_scroll_max);
+        let end = entries.len().saturating_sub(ui.console_scroll_offset);
+        let start = end.saturating_sub(max_lines);
+        let visible_slice = &entries[start..end];
 
         let mut ly = log_box.top + 4.0;
         for entry in visible_slice {
@@ -975,9 +973,22 @@ impl Direct2dStudioRenderer {
         // Текстурный скроллбар из открытого атласа `Black.png`
         let sb_track = UiRect::new(log_box.right - 14.0, log_box.top + 2.0, log_box.right - 2.0, log_box.bottom - 2.0);
         self.draw_tgui_9slice("Scrollbar.TextureTrack", sb_track, 0.85);
-        let thumb_h = (sb_track.height() * 0.35).max(18.0);
-        let sb_thumb = UiRect::from_xywh(sb_track.left, sb_track.bottom - thumb_h, sb_track.width(), thumb_h);
+        let visible_ratio = if entries.is_empty() {
+            1.0
+        } else {
+            (max_lines as f32 / entries.len() as f32).clamp(0.08, 1.0)
+        };
+        let thumb_h = (sb_track.height() * visible_ratio).max(18.0).min(sb_track.height());
+        let scroll_t = if ui.console_scroll_max == 0 {
+            1.0
+        } else {
+            1.0 - ui.console_scroll_offset as f32 / ui.console_scroll_max as f32
+        };
+        let thumb_top = sb_track.top + (sb_track.height() - thumb_h) * scroll_t;
+        let sb_thumb = UiRect::from_xywh(sb_track.left, thumb_top, sb_track.width(), thumb_h);
         self.draw_tgui_9slice("Scrollbar.TextureThumb", sb_thumb, 0.95);
+        ui.console_scroll_track = Some(sb_track);
+        ui.console_scroll_thumb = Some(sb_thumb);
     }
 
     unsafe fn draw_atlas_button(
@@ -1112,7 +1123,13 @@ impl Direct2dStudioRenderer {
         self.draw_tgui_9slice("Slider.TextureThumb", thumb_rect, 1.0);
 
         ui.slider_hits.push(HitRegionSlider {
-            rect: UiRect::from_xywh(x, y + 15.0, width, 22.0),
+            // Центр ручки может пройти по всей полосе, не выталкивая её за границы.
+            rect: UiRect::from_xywh(
+                track_rect.left + thumb_size * 0.5,
+                track_rect.top - 4.0,
+                (track_rect.width() - thumb_size).max(1.0),
+                26.0,
+            ),
             id: spec.id,
             min: spec.min,
             max: spec.max,

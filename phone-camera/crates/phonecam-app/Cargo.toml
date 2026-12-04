@@ -23,3 +23,6 @@ toml.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true
 windows-core.workspace = true
+
+[build-dependencies]
+winres = "0.1"

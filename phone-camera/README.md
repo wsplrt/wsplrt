@@ -77,7 +77,7 @@ flowchart LR
 
 1. **`texus/TGUI` — тема `Black` (`Black.png` + `Black.txt`)** — лицензия **Zlib** (`https://github.com/texus/TGUI`, коммит `a54ff6364568`). Используется для 9-slice доков, вкладок, кнопок состояний (`Normal`/`Hover`/`Down`), ползунков, чекбоксов и скроллбара консоли.
 2. **`Kenney UI Pack` (`ereborstudios/kenney-ui-pack`)** — лицензия **CC0 1.0 Public Domain** (`https://github.com/ereborstudios/kenney-ui-pack`, коммит `6ab7fc90e561`). Используется для 9-slice карточек статусов и акцентных кнопок `LIVE / PAUSED`, а также рамки оверлея.
-3. **`Kenney Game Icons` (`ereborstudios/kenney-game-icons`)** — лицензия **CC0 1.0 Public Domain** (`https://github.com/ereborstudios/kenney-game-icons`, коммит `f1dda4cdf21a`). PNG-иконки смартфона, камеры, сигнала ADB, цветокоррекции, трансформаций и индикаторов консоли.
+3. **`Kenney Game Icons` (`ereborstudios/kenney-game-icons`)** — лицензия **CC0 1.0 Public Domain** (`https://github.com/ereborstudios/kenney-game-icons`, коммит `f1dda4cdf21a`). PNG-иконки смартфона, камеры, сигнала ADB, цветокоррекции, трансформаций и индикаторов консоли. Иконка окна/EXE `assets/icons/phone-camera.ico` собрана из CC0 `video.png` и `blue_panel.png` и встроена в Windows-ресурс приложения.
 
 Для повторной загрузки и проверки SHA-256 контрольных сумм всех текстур:
 ```bash
@@ -90,9 +90,8 @@ python3 scripts/fetch_ui_assets.py
 
 ### Требования
 - **Rust stable** (`x86_64-pc-windows-msvc`) + Visual Studio Build Tools (C++ workload; требуется `cmake`/`nasm` или MSVC для сборки `openh264` из исходников);
-- **Android Platform Tools (`adb.exe`)** в `PATH`;
-- *(Опционально для минимальной задержки Camera2 60 FPS)* файл `scrcpy-server` v2.4+, скопированный на телефон:
-  `adb push scrcpy-server /data/local/tmp/scrcpy-server.jar` (при его отсутствии автоматически активируется встроенный потоковый режим через `adb shell screenrecord --output-format=h264 -`).
+- **Android Platform Tools (`adb.exe`)** в `PATH` (на Android включите «Отладку по USB» и подтвердите RSA-запрос на телефоне);
+- Для захвата **именно камеры** требуется scrcpy-server v2.7 в `/data/local/tmp/scrcpy-server.jar` (однократно загрузите совместимый сервер командой `adb push scrcpy-server /data/local/tmp/scrcpy-server.jar`). Без Camera2-сервера программа может предложить `screenrecord` как резервный источник **экрана**, который не является камерой.
 
 ### Шаг 1. Сборка приложения и DLL виртуальной камеры
 ```powershell
@@ -114,3 +113,5 @@ powershell -ExecutionPolicy Bypass -File .\scripts\register-vcam.ps1
 2. Запустите `.\target\release\phone-camera.exe`.
 3. Настройте масштаб, кадрирование, поворот, цветокоррекцию и слои в реальном времени на превью.
 4. Откройте **Discord** (*Настройки -> Голос и видео -> Камера*) или **Chrome / Edge / Firefox** и выберите камеру **`Phone camera`**.
+
+Ползунки в инспекторе двигаются нажатием и перетаскиванием по всей полосе; вертикальный скроллбар консоли перетаскивается мышью, а колесо мыши листает журнал. В окне сразу показывается рамка запуска, не дожидаясь загрузки всех текстур. Если в диагностике появляется `EOF`, смотрите статус первых полученных байт: приложение теперь удерживает процесс scrcpy-server до конца сессии и ждёт прогрева Camera2 до 10 секунд вместо немедленного цикла переподключений.

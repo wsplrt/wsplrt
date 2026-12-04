@@ -38,6 +38,7 @@
 - **Зафиксированный коммит:** `f1dda4cdf21a89a6ccd830ad9732901e8832977a`
 - **Лицензия:** **CC0 1.0 Universal (Public Domain)** (`assets/ui/kenney_icons/LICENSE.txt`).
 - **Файлы (`assets/ui/kenney_icons/*.png`, `50x50` RGBA White):**
+  - `../icons/phone-camera.ico` — многокадровая иконка приложения, собранная из `kenney_ui/blue_panel.png` + `kenney_icons/video.png` (оба исходника CC0 1.0; без сторонних/генерируемых векторных элементов).
   - **Устройства и поток:** `phone.png` (ADB-смартфон), `video.png` (`Phone camera`), `signal3.png` (ADB TCP/Wi-Fi), `power.png`, `forward.png`, `stop.png`, `pause.png`;
   - **OBS-трансформации и фильтры:** `contrast.png` (цветокоррекция), `zoomIn.png`, `zoomOut.png` (масштаб/кадрирование), `return.png` (поворот/сброс), `gear.png`, `wrench.png`, `barsHorizontal.png`, `menuGrid.png`;
   - **Встроенная консоль и статусы:** `information.png` (`INFO`), `warning.png` (`WARN`), `exclamation.png` (`ERROR`), `checkmark.png` (`OK`), `cross.png` (`DISCONNECTED`), `trashcan.png` (очистка лога).

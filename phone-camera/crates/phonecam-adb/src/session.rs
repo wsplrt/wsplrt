@@ -212,7 +212,7 @@ fn open_camera_h264_stream(
     device: &AdbDeviceInfo,
     cfg: &AdbCaptureConfig,
     diag: &DiagnosticsHub,
-) -> Result<TcpStream> {
+) -> Result<(TcpStream, Option<TcpStream>)> {
     // 1. Попытка запуска низколатентного Camera2 H.264 потока через scrcpy-server (если jar на устройстве)
     let abstract_sock = "phonecam_stream";
     if client
@@ -232,28 +232,42 @@ fn open_camera_h264_stream(
             cfg.bitrate_bps
         );
 
-        if let Ok(_server_guard) = client.open_device_shell_stream(&device.serial, &scrcpy_cmd) {
-            thread::sleep(Duration::from_millis(180));
+        if let Ok(server_guard) = client.open_device_shell_stream(&device.serial, &scrcpy_cmd) {
+            // Не закрывать shell-туннель: это stdin/stdout-сеанс процесса app_process на Android.
+            // Если отбросить его сразу после connect(), Android завершает scrcpy-server и
+            // проброшенный Camera2 socket немедленно отдаёт EOF (цикл реконнектов в логе).
             let local_addr: SocketAddr = format!("127.0.0.1:{}", cfg.local_forward_port)
                 .parse()
                 .unwrap();
-            if let Ok(forwarded) = TcpStream::connect_timeout(&local_addr, Duration::from_millis(600))
-            {
-                let _ = forwarded.set_nodelay(true);
-                let _ = forwarded.set_read_timeout(Some(Duration::from_millis(2000)));
-                diag.info(
-                    Subsystem::Adb,
-                    format!(
-                        "Открыт прямой Camera2 H.264 туннель tcp:{} ({}x{} @ {} FPS, {} Мбит/с)",
-                        cfg.local_forward_port,
-                        cfg.capture_width,
-                        cfg.capture_height,
-                        cfg.target_fps,
-                        cfg.bitrate_bps / 1_000_000
-                    ),
-                );
-                return Ok(forwarded);
+            let connect_deadline = Instant::now() + Duration::from_secs(4);
+            while Instant::now() < connect_deadline {
+                match TcpStream::connect_timeout(&local_addr, Duration::from_millis(350)) {
+                    Ok(forwarded) => {
+                        let _ = forwarded.set_nodelay(true);
+                        // Camera2 иногда выдаёт первый кадр только после прогрева сенсора.
+                        // Таймаут читаемого сокета обрабатывается как отсутствие кадра, а не EOF.
+                        let _ = forwarded.set_read_timeout(Some(Duration::from_secs(10)));
+                        diag.info(
+                            Subsystem::Adb,
+                            format!(
+                                "Camera2 H.264 туннель настроен на tcp:{} ({}x{} @ {} FPS, {} Мбит/с); ожидаю первый кадр",
+                                cfg.local_forward_port,
+                                cfg.capture_width,
+                                cfg.capture_height,
+                                cfg.target_fps,
+                                cfg.bitrate_bps / 1_000_000
+                            ),
+                        );
+                        return Ok((forwarded, Some(server_guard)));
+                    }
+                    Err(_) => thread::sleep(Duration::from_millis(100)),
+                }
             }
+            drop(server_guard);
+            diag.warn(
+                Subsystem::Adb,
+                "Camera2 tunnel не открылся за 4 с; проверяю резервный режим захвата.",
+            );
         }
     }
 
@@ -271,9 +285,15 @@ fn open_camera_h264_stream(
             cfg.bitrate_bps / 1000
         ),
     );
-    client
+    let screen_stream = client
         .open_device_shell_stream(&device.serial, &shell_stream_cmd)
-        .context("Не удалось открыть потоковый H.264 канал с телефона")
+        .context("Не удалось открыть потоковый H.264 канал с телефона")?;
+    let _ = screen_stream.set_read_timeout(Some(Duration::from_secs(10)));
+    diag.warn(
+        Subsystem::Adb,
+        "Camera2 недоступна; включён резервный screenrecord (захват экрана, не задней камеры).",
+    );
+    Ok((screen_stream, None))
 }
 
 fn run_adb_loop(
@@ -381,10 +401,11 @@ fn run_adb_loop(
         });
 
         match open_camera_h264_stream(&client, &device, &cfg, &diag) {
-            Ok(mut stream) => {
-                backoff_ms = cfg.reconnect_initial_ms.max(250);
+            // `_server_guard` намеренно остаётся жить весь цикл чтения: он удерживает
+            // scrcpy-server на телефоне и закрывается только при штатном реконнекте.
+            Ok((mut stream, _server_guard)) => {
                 diag.update_adb(|s| {
-                    s.session_active = true;
+                    s.session_active = false;
                     s.last_error = None;
                 });
 
@@ -392,6 +413,7 @@ fn run_adb_loop(
                 let mut window_bytes = 0usize;
                 let mut window_chunks = 0u32;
                 let mut meter_ts = Instant::now();
+                let mut got_first_data = false;
 
                 while !stop_flag.load(Ordering::Acquire) && !restart_flag.load(Ordering::Acquire) {
                     match stream.read(&mut read_buf) {
@@ -403,6 +425,16 @@ fn run_adb_loop(
                             break;
                         }
                         Ok(n) => {
+                            if !got_first_data {
+                                got_first_data = true;
+                                backoff_ms = cfg.reconnect_initial_ms.max(250);
+                                reconnect_attempts = 0;
+                                diag.update_adb(|s| {
+                                    s.session_active = true;
+                                    s.last_error = None;
+                                });
+                                diag.info(Subsystem::Adb, "Получены первые байты видеопотока с телефона.");
+                            }
                             window_bytes += n;
                             window_chunks += 1;
 
@@ -432,6 +464,12 @@ fn run_adb_loop(
                                 meter_ts = Instant::now();
                             }
                         }
+                        Err(err) if matches!(err.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
+                            // Первый кадр на некоторых телефонах задерживается при запуске Camera2.
+                            // Ожидаем его, не закрывая scrcpy-server и не провоцируя цикл реконнектов.
+                            continue;
+                        }
+                        Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
                         Err(err) => {
                             let msg = format!("Обрыв чтения ADB-видеопотока: {err}");
                             diag.warn(Subsystem::Adb, &msg);

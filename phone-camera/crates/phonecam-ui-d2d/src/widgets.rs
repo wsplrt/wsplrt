@@ -90,6 +90,11 @@ pub struct StudioUiState {
     pub adb_resolution_preset_idx: usize,
     pub adb_bitrate_mbps: f32,
     pub console_scroll_offset: usize,
+    pub console_scroll_max: usize,
+    pub console_scroll_track: Option<UiRect>,
+    pub console_scroll_thumb: Option<UiRect>,
+    pub console_scroll_dragging: bool,
+    pub console_scroll_drag_grab_y: f32,
 
     // Кэшированные зоны попадания курсора текущего кадра
     pub button_hits: Vec<HitRegionButton>,
@@ -140,6 +145,11 @@ impl Default for StudioUiState {
             adb_resolution_preset_idx: 0,
             adb_bitrate_mbps: 8.0,
             console_scroll_offset: 0,
+            console_scroll_max: 0,
+            console_scroll_track: None,
+            console_scroll_thumb: None,
+            console_scroll_dragging: false,
+            console_scroll_drag_grab_y: 0.0,
             button_hits: Vec::with_capacity(16),
             tab_hits: Vec::with_capacity(4),
             slider_hits: Vec::with_capacity(12),
@@ -151,6 +161,8 @@ impl Default for StudioUiState {
 
 impl StudioUiState {
     pub fn begin_frame_hit_regions(&mut self) {
+        self.console_scroll_track = None;
+        self.console_scroll_thumb = None;
         self.button_hits.clear();
         self.tab_hits.clear();
         self.slider_hits.clear();
@@ -213,6 +225,17 @@ impl StudioUiState {
     pub fn on_mouse_move(&mut self, x: f32, y: f32, settings: &mut PipelineSettings) -> bool {
         self.mouse_x = x;
         self.mouse_y = y;
+        if self.console_scroll_dragging {
+            if let (Some(track), Some(thumb)) = (self.console_scroll_track, self.console_scroll_thumb) {
+                let travel = (track.height() - thumb.height()).max(1.0);
+                let thumb_top = (y - self.console_scroll_drag_grab_y)
+                    .clamp(track.top, track.bottom - thumb.height());
+                let t = ((thumb_top - track.top) / travel).clamp(0.0, 1.0);
+                self.console_scroll_offset =
+                    ((1.0 - t) * self.console_scroll_max as f32).round() as usize;
+            }
+            return true;
+        }
         if let Some(active_id) = self.dragging_slider {
             if let Some(hit) = self.slider_hits.iter().find(|s| s.id == active_id).copied() {
                 let t = ((x - hit.rect.left) / hit.rect.width().max(1.0)).clamp(0.0, 1.0);
@@ -238,6 +261,26 @@ impl StudioUiState {
         for (rect, tab) in &self.tab_hits {
             if rect.contains(x, y) {
                 self.active_tab = *tab;
+                return None;
+            }
+        }
+
+        if let (Some(track), Some(thumb)) = (self.console_scroll_track, self.console_scroll_thumb) {
+            if track.contains(x, y) {
+                self.console_scroll_dragging = true;
+                self.console_scroll_drag_grab_y = if thumb.contains(x, y) {
+                    y - thumb.top
+                } else {
+                    thumb.height() * 0.5
+                };
+                if !thumb.contains(x, y) {
+                    let thumb_top = (y - self.console_scroll_drag_grab_y)
+                        .clamp(track.top, track.bottom - thumb.height());
+                    let travel = (track.height() - thumb.height()).max(1.0);
+                    let t = ((thumb_top - track.top) / travel).clamp(0.0, 1.0);
+                    self.console_scroll_offset =
+                        ((1.0 - t) * self.console_scroll_max as f32).round() as usize;
+                }
                 return None;
             }
         }
@@ -331,6 +374,7 @@ impl StudioUiState {
     pub fn on_left_up(&mut self) {
         self.mouse_down = false;
         self.dragging_slider = None;
+        self.console_scroll_dragging = false;
     }
 }
 

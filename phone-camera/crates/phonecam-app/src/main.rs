@@ -57,7 +57,7 @@ mod win_app {
     use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
     use windows::Win32::UI::WindowsAndMessaging::{
         CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW,
-        GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PM_REMOVE,
+        GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, LoadIconW, MSG, PM_REMOVE,
         PeekMessageW, PostQuitMessage, RegisterClassExW, SW_SHOW, SetWindowLongPtrW, ShowWindow,
         TranslateMessage, WINDOW_EX_STYLE, WM_DESTROY, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_LBUTTONUP,
         WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SIZE, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
@@ -227,8 +227,12 @@ mod win_app {
                 while !stop_flag.load(Ordering::Acquire) {
                     let frame_start = Instant::now();
                     let cfg = settings_lock.read().clone();
-                    let frame_budget =
-                        Duration::from_micros(1_000_000 / (cfg.output_fps.max(15) as u64));
+                    let live_source = last_live_frame
+                        .as_ref()
+                        .is_some_and(|(_, ts)| ts.elapsed() < Duration::from_millis(1200));
+                    // Пока ждём телефон, не прожигаем CPU генерацией тестовой таблицы на 60 FPS.
+                    let effective_fps = if live_source { cfg.output_fps.max(15) } else { 10 };
+                    let frame_budget = Duration::from_micros(1_000_000 / effective_fps as u64);
 
                     // Вычитываем все накопившиеся H.264 пакеты из ADB без роста задержки
                     while let Ok(chunk) = encoded_rx.try_recv() {
@@ -240,17 +244,26 @@ mod win_app {
                         }
                     }
 
-                    let source_frame = match &last_live_frame {
-                        Some((f, ts)) if ts.elapsed() < Duration::from_millis(1200) => f.clone(),
-                        _ => BgraFrame::generate_standby_pattern(
+                    let standby_frame = if live_source {
+                        None
+                    } else {
+                        Some(BgraFrame::generate_standby_pattern(
                             cfg.output_width,
                             cfg.output_height,
                             tick,
-                        ),
+                        ))
                     };
+                    // Не копируем весь BGRA кадр (до 8 МБ) каждый цикл: декодированный кадр
+                    // используется по ссылке до появления следующего кадра.
+                    let source_frame = last_live_frame
+                        .as_ref()
+                        .filter(|(_, ts)| ts.elapsed() < Duration::from_millis(1200))
+                        .map(|(frame, _)| frame)
+                        .or(standby_frame.as_ref())
+                        .expect("live or standby frame must be available");
 
                     let (preview_bgra, vcam_bytes, stride) =
-                        processor.process_frame(&source_frame, &cfg);
+                        processor.process_frame(source_frame, &cfg);
 
                     let stream_on = vcam_enabled.load(Ordering::Acquire);
                     if let Some(pub_ipc) = &publisher {
@@ -322,7 +335,11 @@ mod win_app {
                 style: CS_HREDRAW | CS_VREDRAW,
                 lpfnWndProc: Some(studio_wnd_proc),
                 hInstance: hinstance.into(),
+                hIcon: LoadIconW(hinstance, windows::core::PCWSTR(1 as *const u16))
+                    .unwrap_or_default(),
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
+                hIconSm: LoadIconW(hinstance, windows::core::PCWSTR(1 as *const u16))
+                    .unwrap_or_default(),
                 lpszClassName: class_name,
                 ..Default::default()
             };
@@ -346,6 +363,10 @@ mod win_app {
             )
             .context("CreateWindowExW failed")?;
 
+            // Показываем главное окно сразу, до загрузки PNG-атласов и создания Direct2D renderer.
+            // Долгая инициализация текстур больше не выглядит как задержка старта без реакции.
+            let _ = ShowWindow(hwnd, SW_SHOW);
+
             let mut client_rc = RECT::default();
             let _ = GetClientRect(hwnd, &mut client_rc);
             let cw = (client_rc.right - client_rc.left).max(640) as u32;
@@ -365,7 +386,6 @@ mod win_app {
             });
 
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, (&mut *ctx as *mut WindowSharedContext) as isize);
-            let _ = ShowWindow(hwnd, SW_SHOW);
 
             let mut msg = MSG::default();
             'main_loop: loop {
@@ -588,8 +608,11 @@ mod win_app {
             WM_MOUSEWHEEL => {
                 let delta = ((wparam.0 >> 16) as i16) / 120;
                 if delta > 0 {
-                    ctx.ui_state.console_scroll_offset =
-                        ctx.ui_state.console_scroll_offset.saturating_add(delta as usize * 2);
+                    ctx.ui_state.console_scroll_offset = ctx
+                        .ui_state
+                        .console_scroll_offset
+                        .saturating_add(delta as usize * 2)
+                        .min(ctx.ui_state.console_scroll_max);
                 } else if delta < 0 {
                     ctx.ui_state.console_scroll_offset = ctx
                         .ui_state
