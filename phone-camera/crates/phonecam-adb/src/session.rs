@@ -465,9 +465,16 @@ fn run_adb_loop(
                             }
                         }
                         Err(err) if matches!(err.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => {
-                            // Первый кадр на некоторых телефонах задерживается при запуске Camera2.
-                            // Ожидаем его, не закрывая scrcpy-server и не провоцируя цикл реконнектов.
-                            continue;
+                            // Таймаут сокета 10 с даёт Camera2 прогреть сенсор, затем возвращаем
+                            // понятную ошибку вместо бесконечного молчания или реконнектов каждые 500 мс.
+                            let msg = if got_first_data {
+                                format!("Поток {} не выдавал кадры 10 секунд.", device.serial)
+                            } else {
+                                format!("От устройства {} не пришёл первый видеокадр за 10 секунд; проверьте scrcpy-server/Camera2 и разрешение.", device.serial)
+                            };
+                            diag.warn(Subsystem::Adb, &msg);
+                            diag.update_adb(|s| s.last_error = Some(msg));
+                            break;
                         }
                         Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
                         Err(err) => {
