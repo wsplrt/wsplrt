@@ -2,24 +2,76 @@
 use crate::session::AdbCaptureConfig;
 use anyhow::{bail, Context, Result};
 use phonecam_diagnostics::{DiagnosticsHub, Subsystem};
+use std::io::Read;
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::thread;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-pub struct ScrcpyServerChild(pub Child);
+pub struct ScrcpyServerChild {
+    child: Child,
+    stderr_worker: Option<JoinHandle<Vec<u8>>>,
+}
+
+impl ScrcpyServerChild {
+    fn spawn(mut command: Command) -> std::io::Result<Self> {
+        command.stderr(Stdio::piped());
+        let mut child = command.spawn()?;
+        let stderr = child.stderr.take().expect("piped child stderr");
+        let stderr_worker = thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let mut reader = std::io::BufReader::new(stderr);
+            let _ = reader.read_to_end(&mut bytes);
+            bytes
+        });
+        Ok(Self { child, stderr_worker: Some(stderr_worker) })
+    }
+
+    fn try_wait(&mut self) -> std::io::Result<Option<ExitStatus>> {
+        self.child.try_wait()
+    }
+
+    fn stop_and_read_stderr(&mut self) -> String {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        self.read_stderr()
+    }
+
+    fn read_stderr(&mut self) -> String {
+        self.stderr_worker
+            .take()
+            .and_then(|worker| worker.join().ok())
+            .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
+            .filter(|text| !text.is_empty())
+            .unwrap_or_else(|| "нет вывода scrcpy-server".to_string())
+    }
+}
 
 impl Drop for ScrcpyServerChild {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        if let Some(worker) = self.stderr_worker.take() {
+            let _ = worker.join();
+        }
     }
 }
+
+#[cfg(windows)]
+fn hide_console(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
+}
+
+#[cfg(not(windows))]
+fn hide_console(_command: &mut Command) {}
 
 fn adb_base(cfg: &AdbCaptureConfig, serial: &str) -> Command {
     let mut cmd = Command::new(&cfg.adb_executable);
     cmd.arg("-s").arg(serial);
+    hide_console(&mut cmd);
     cmd
 }
 
@@ -43,8 +95,10 @@ pub fn open_stream(
     cfg: &AdbCaptureConfig,
     diag: &DiagnosticsHub,
 ) -> Result<(TcpStream, ScrcpyServerChild)> {
-    let start = Command::new(&cfg.adb_executable)
-        .arg("start-server")
+    let mut start_command = Command::new(&cfg.adb_executable);
+    start_command.arg("start-server");
+    hide_console(&mut start_command);
+    let start = start_command
         .output()
         .with_context(|| format!("Не удалось запустить ADB '{}'. Укажите верный путь к adb.exe.", cfg.adb_executable))?;
     if !start.status.success() {
@@ -81,29 +135,28 @@ pub fn open_stream(
         "CLASSPATH=/data/local/tmp/scrcpy-server.jar app_process / com.genymobile.scrcpy.Server 2.7 tunnel_forward=true video_source=camera camera_facing={} camera_size={}x{} camera_fps={} video_bit_rate={} audio=false control=false send_device_meta=false send_frame_meta=false raw_stream=true",
         cfg.camera_facing.as_scrcpy_arg(), cfg.capture_width, cfg.capture_height, cfg.target_fps, cfg.bitrate_bps
     );
-    let server = adb_base(cfg, serial)
+    let mut shell = adb_base(cfg, serial);
+    shell
         .arg("shell")
         .arg(command)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
+        .stdout(Stdio::null());
+    let mut server = ScrcpyServerChild::spawn(shell)
         .with_context(|| format!("Не удалось запустить headless scrcpy-server через '{}'", cfg.adb_executable))?;
-    let mut server = ScrcpyServerChild(server);
 
     let local_addr: SocketAddr = format!("127.0.0.1:{local_port}").parse().expect("valid ADB forward address");
     let deadline = Instant::now() + Duration::from_secs(8);
     let stream = loop {
-        if let Some(status) = server.0.try_wait()? {
-            bail!("scrcpy-server завершился до запуска видеотуннеля (код {status}); проверьте версию scrcpy-server 2.7 и доступ к Camera2.");
+        if let Some(status) = server.try_wait()? {
+            let server_log = server.read_stderr();
+            bail!("scrcpy-server завершился до запуска видеотуннеля (код {status}): {server_log}");
         }
         match TcpStream::connect_timeout(&local_addr, Duration::from_millis(250)) {
             Ok(stream) => break stream,
             Err(_) if Instant::now() < deadline => thread::sleep(Duration::from_millis(100)),
             Err(err) => {
-                let _ = server.0.kill();
-                let _ = server.0.wait();
-                bail!("scrcpy-server не открыл ADB-туннель за 8 секунд: {err}");
+                let server_log = server.stop_and_read_stderr();
+                bail!("scrcpy-server не открыл ADB-туннель за 8 секунд: {err}; вывод сервера: {server_log}");
             }
         }
     };
