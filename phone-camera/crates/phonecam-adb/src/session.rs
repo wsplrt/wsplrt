@@ -219,6 +219,18 @@ enum ServerGuard {
     ScrcpyCli(crate::scrcpy_cli::ScrcpyServerChild),
 }
 
+impl ServerGuard {
+    fn stop_and_collect(self) -> Option<String> {
+        match self {
+            Self::AdbShell(stream) => {
+                drop(stream);
+                None
+            }
+            Self::ScrcpyCli(mut server) => Some(server.stop_and_read_stderr()),
+        }
+    }
+}
+
 fn open_camera_h264_stream(
     client: &AdbWireClient,
     device: &AdbDeviceInfo,
@@ -420,9 +432,9 @@ fn run_adb_loop(
         });
 
         match open_camera_h264_stream(&client, &device, &cfg, &diag) {
-            // `_server_guard` намеренно остаётся жить весь цикл чтения: он удерживает
-            // scrcpy-server на телефоне и закрывается только при штатном реконнекте.
-            Ok((mut stream, _server_guard)) => {
+            // `server_guard` удерживает серверный shell/процесс на время чтения потока и
+            // извлекает серверный stderr при таймауте, чтобы показать причину сбоя.
+            Ok((mut stream, mut server_guard)) => {
                 diag.update_adb(|s| {
                     s.session_active = false;
                     s.last_error = None;
@@ -492,11 +504,16 @@ fn run_adb_loop(
                                 break;
                             }
                             if last_data_at.elapsed() >= Duration::from_secs(10) {
-                                let msg = if got_first_data {
+                                let mut msg = if got_first_data {
                                     format!("Поток {} не выдавал кадры 10 секунд.", device.serial)
                                 } else {
-                                    format!("От устройства {} не пришёл первый видеокадр за 10 секунд; проверьте scrcpy-server/Camera2 и разрешение.", device.serial)
+                                    format!("От устройства {} не пришёл первый видеокадр за 10 секунд; проверьте scrcpy-server/Camera2.", device.serial)
                                 };
+                                if let Some(server_guard) = server_guard.take() {
+                                    if let Some(server_output) = server_guard.stop_and_collect() {
+                                        msg.push_str(&format!(" Вывод scrcpy-server: {server_output}"));
+                                    }
+                                }
                                 diag.warn(Subsystem::Adb, &msg);
                                 diag.update_adb(|s| s.last_error = Some(msg));
                                 break;

@@ -32,7 +32,7 @@ impl ScrcpyServerChild {
         self.child.try_wait()
     }
 
-    fn stop_and_read_stderr(&mut self) -> String {
+    pub(crate) fn stop_and_read_stderr(&mut self) -> String {
         let _ = self.child.kill();
         let _ = self.child.wait();
         self.read_stderr()
@@ -131,9 +131,12 @@ pub fn open_stream(
         bail!("Не удалось создать ADB forward: {}", String::from_utf8_lossy(&forward.stderr).trim());
     }
 
+    // Mirror the known-working CLI invocation: let Camera2 choose a supported size/FPS.
+    // Forcing the app's default 1920x1080@60 here can fail on devices whose camera does
+    // not expose that exact stream combination; the app pipeline scales decoded frames.
     let command = format!(
-        "CLASSPATH=/data/local/tmp/scrcpy-server.jar app_process / com.genymobile.scrcpy.Server 2.7 tunnel_forward=true video_source=camera camera_facing={} camera_size={}x{} camera_fps={} video_bit_rate={} audio=false control=false send_device_meta=false send_frame_meta=false raw_stream=true",
-        cfg.camera_facing.as_scrcpy_arg(), cfg.capture_width, cfg.capture_height, cfg.target_fps, cfg.bitrate_bps
+        "CLASSPATH=/data/local/tmp/scrcpy-server.jar app_process / com.genymobile.scrcpy.Server 2.7 tunnel_forward=true video_source=camera camera_facing={} video_bit_rate={} audio=false control=false raw_stream=true",
+        cfg.camera_facing.as_scrcpy_arg(), cfg.bitrate_bps
     );
     let mut shell = adb_base(cfg, serial);
     shell
