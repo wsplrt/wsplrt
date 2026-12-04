@@ -3,16 +3,24 @@
 .SYNOPSIS
     Регистрирует COM/DirectShow провайдер виртуальной камеры "Phone camera" (phone_camera_vcam.dll).
 .DESCRIPTION
-    После регистрации устройство "Phone camera" становится доступным в:
-    - Discord (WebRTC / Media Foundation -> DirectShow bridge)
-    - Google Chrome, Microsoft Edge, Mozilla Firefox (navigator.mediaDevices.enumerateDevices)
-    - Telegram Desktop, Zoom, OBS Studio
+    Работает как из распакованного релизного архива (где phone_camera_vcam.dll лежит в корне рядом с phone-camera.exe),
+    так и из дерева исходников (target\release\phone_camera_vcam.dll).
 #>
 param(
-    [string]$DllPath = "$PSScriptRoot\..\target\release\phone_camera_vcam.dll"
+    [string]$DllPath = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($DllPath)) {
+    $BundledDll = Join-Path "$PSScriptRoot\.." "phone_camera_vcam.dll"
+    $CargoDll   = Join-Path "$PSScriptRoot\.." "target\release\phone_camera_vcam.dll"
+    if (Test-Path $BundledDll) {
+        $DllPath = $BundledDll
+    } else {
+        $DllPath = $CargoDll
+    }
+}
 
 $ResolvedDll = Resolve-Path -Path $DllPath -ErrorAction SilentlyContinue
 if (-not $ResolvedDll) {
@@ -31,9 +39,8 @@ $IsAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIde
 )
 
 if (-not $IsAdmin) {
-    Write-Warning "Рекомендуется запуск от имени Администратора для глобальной регистрации в HKLM\SOFTWARE\Classes\CLSID."
-    Write-Host "Перезапуск с повышением привилегий (UAC)..." -ForegroundColor Yellow
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -DllPath `"$($ResolvedDll.Path)`""
+    Write-Warning "Запрос прав Администратора (UAC) для глобальной регистрации 'Phone camera' в HKLM..."
+    Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -DllPath `"$($ResolvedDll.Path)`""
     exit 0
 }
 
