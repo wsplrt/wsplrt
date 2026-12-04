@@ -2,7 +2,7 @@
 //! при обрыве связи и выдачей сырых H.264 Annex-B пакетов с минимальной задержкой.
 
 use crate::protocol::{AdbDeviceInfo, AdbWireClient};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use crossbeam_channel::{Receiver, Sender, TrySendError};
 use parking_lot::RwLock;
 use phonecam_diagnostics::{AdbServerState, AdbTransportKind, DiagnosticsHub, Subsystem};
