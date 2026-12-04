@@ -1,0 +1,352 @@
+[
+  {
+    "repo": "texus/TGUI",
+    "ref": "a54ff6364568678a79bd0cf4571946fbecd038f0",
+    "remote_path": "themes/Black.png",
+    "local_path": "tgui_black/Black.png",
+    "license": "Zlib",
+    "sha256": "8907495d5213025a09e3995a896c898647112c1e635ae22ac9023b649bb97212",
+    "size": 64328,
+    "dims": "327x255"
+  },
+  {
+    "repo": "texus/TGUI",
+    "ref": "a54ff6364568678a79bd0cf4571946fbecd038f0",
+    "remote_path": "themes/Black.txt",
+    "local_path": "tgui_black/Black.txt",
+    "license": "Zlib",
+    "sha256": "ff3c48a117a76ebe07fc5a2882bc4c7f735fe6ffb0b0fcabb5f808824c67d282",
+    "size": 6476,
+    "dims": "text"
+  },
+  {
+    "repo": "texus/TGUI",
+    "ref": "a54ff6364568678a79bd0cf4571946fbecd038f0",
+    "remote_path": "license.txt",
+    "local_path": "tgui_black/LICENSE.txt",
+    "license": "Zlib",
+    "sha256": "6e693bec148354b3d5722dc776b00a1df8e25729e959bfe38bc2184679a8459e",
+    "size": 887,
+    "dims": "text"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "license.txt",
+    "local_path": "kenney_ui/LICENSE.txt",
+    "license": "CC0-1.0",
+    "sha256": "90728b66ac127da76d6b335e8357a7828835d61b6faed32770be6ebdc62dd862",
+    "size": 474,
+    "dims": "text"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/grey_panel.png",
+    "local_path": "kenney_ui/grey_panel.png",
+    "license": "CC0-1.0",
+    "sha256": "e7c84f98e80e9367602b8a8fd1156b6431386713da598bffe7640f910c701b7e",
+    "size": 585,
+    "dims": "100x100"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/blue_panel.png",
+    "local_path": "kenney_ui/blue_panel.png",
+    "license": "CC0-1.0",
+    "sha256": "0ebc16b176a3982ee84be2ad86a3d0ceb5790479c90394e183a9a2b8e9c7bc6a",
+    "size": 625,
+    "dims": "100x100"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/blue_button00.png",
+    "local_path": "kenney_ui/blue_button00.png",
+    "license": "CC0-1.0",
+    "sha256": "0d0c8f3754309171cb31c32b9fc41054fea81b224357f6875d3fb47eb69bc165",
+    "size": 530,
+    "dims": "190x49"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/green_button00.png",
+    "local_path": "kenney_ui/green_button00.png",
+    "license": "CC0-1.0",
+    "sha256": "3046ec0c03b65cfb7899e186ab51357c0727b8461bdc4b5ee842f7d434f3f71a",
+    "size": 524,
+    "dims": "190x49"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/grey_button00.png",
+    "local_path": "kenney_ui/grey_button00.png",
+    "license": "CC0-1.0",
+    "sha256": "dca825b8f720abac540422588b92f13bb21b3d8b1ae30d51d8f2e64a294c0e12",
+    "size": 426,
+    "dims": "190x45"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/grey_sliderHorizontal.png",
+    "local_path": "kenney_ui/grey_sliderHorizontal.png",
+    "license": "CC0-1.0",
+    "sha256": "568a2f45ebb22b1a3f98b62f1c58dcf705d934fe6fe112586341c9081dae8911",
+    "size": 153,
+    "dims": "190x4"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/grey_sliderUp.png",
+    "local_path": "kenney_ui/grey_sliderUp.png",
+    "license": "CC0-1.0",
+    "sha256": "b2304841fcc8c943b30f498f0e0119d052c483a3b5709394b082b24c8788f048",
+    "size": 394,
+    "dims": "28x42"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/blue_boxCheckmark.png",
+    "local_path": "kenney_ui/blue_boxCheckmark.png",
+    "license": "CC0-1.0",
+    "sha256": "73964cb7db18614bc7ee2ec8fa06520790a63ec44687da698a90d2f1274a16c1",
+    "size": 771,
+    "dims": "38x36"
+  },
+  {
+    "repo": "ereborstudios/kenney-ui-pack",
+    "ref": "6ab7fc90e56163e16873d618343eb2a7c7631019",
+    "remote_path": "sprites/grey_box.png",
+    "local_path": "kenney_ui/grey_box.png",
+    "license": "CC0-1.0",
+    "sha256": "0c9af52e0ddef3dc12253513de6810326c9ac5679fda26148634fb388c95eb35",
+    "size": 535,
+    "dims": "38x36"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "license.txt",
+    "local_path": "kenney_icons/LICENSE.txt",
+    "license": "CC0-1.0",
+    "sha256": "68a86b3a620be3366d6dc28a4a8ffb8d5de12e0b86b5199c86e51fc617e29a49",
+    "size": 481,
+    "dims": "text"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/phone.png",
+    "local_path": "kenney_icons/phone.png",
+    "license": "CC0-1.0",
+    "sha256": "3c51c70077262109bc9e53b5154e551bdd568fb9547703a803493038883cc4dc",
+    "size": 15047,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/video.png",
+    "local_path": "kenney_icons/video.png",
+    "license": "CC0-1.0",
+    "sha256": "099385ba19da87e2a79ef3366b69380492603d9ca106297df276fc4daa2296bc",
+    "size": 15174,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/signal3.png",
+    "local_path": "kenney_icons/signal3.png",
+    "license": "CC0-1.0",
+    "sha256": "f144c843789b6314fdd8063f87538d7568b64d19796b3afa07c8c998add167dd",
+    "size": 15052,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/contrast.png",
+    "local_path": "kenney_icons/contrast.png",
+    "license": "CC0-1.0",
+    "sha256": "162cb35775199d4b64fca232e914ed8311ee5b7ce6667e0d53e6e010f1419781",
+    "size": 15332,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/gear.png",
+    "local_path": "kenney_icons/gear.png",
+    "license": "CC0-1.0",
+    "sha256": "95b7231229fb620b331f0aea2ae7bc4a227ec0206ff599f662442d7dcbbdd58b",
+    "size": 15475,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/wrench.png",
+    "local_path": "kenney_icons/wrench.png",
+    "license": "CC0-1.0",
+    "sha256": "8ed3f78aa33b6dd7bb3b5ddc5cd728b88afc59794424eeaf94ad9efc12af8aeb",
+    "size": 15327,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/zoomIn.png",
+    "local_path": "kenney_icons/zoomIn.png",
+    "license": "CC0-1.0",
+    "sha256": "828e89fbc3fb91ff4f4d6928ec5382f02c9a617d94ee30b4744dc651a1b67ce6",
+    "size": 15343,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/zoomOut.png",
+    "local_path": "kenney_icons/zoomOut.png",
+    "license": "CC0-1.0",
+    "sha256": "ceadaf6ba99bfb12496c6c4922100c7f8955d0a20a7642b117343f91632a9d08",
+    "size": 15339,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/return.png",
+    "local_path": "kenney_icons/return.png",
+    "license": "CC0-1.0",
+    "sha256": "0991cd51e27836be8ddabbe8726d8debdeee9948ceb0bb28d9488d6a9d8be25e",
+    "size": 15313,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/trashcan.png",
+    "local_path": "kenney_icons/trashcan.png",
+    "license": "CC0-1.0",
+    "sha256": "e2c2637f649e89f3a3910361a60bc8de749a678467476e8fe7c71f0201de0d20",
+    "size": 15046,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/warning.png",
+    "local_path": "kenney_icons/warning.png",
+    "license": "CC0-1.0",
+    "sha256": "eef0c5c0d29977eef35f51cf8c243fcd6fb56bc75dacede4e5122aa8765f6ffb",
+    "size": 15315,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/exclamation.png",
+    "local_path": "kenney_icons/exclamation.png",
+    "license": "CC0-1.0",
+    "sha256": "8ae011642849f22096829d02c137a2ae612235b2a7caeaf30044d0ddeb741b07",
+    "size": 15087,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/information.png",
+    "local_path": "kenney_icons/information.png",
+    "license": "CC0-1.0",
+    "sha256": "91f0f3916aea0a63373f073aa1c7d9e6fdba5b60b6f1ecb8a79049650564ce8f",
+    "size": 15121,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/checkmark.png",
+    "local_path": "kenney_icons/checkmark.png",
+    "license": "CC0-1.0",
+    "sha256": "edc47b1d6cc81aadaa74a18bccebfa30871fdb37d042414a59a3d83cc8144316",
+    "size": 15290,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/cross.png",
+    "local_path": "kenney_icons/cross.png",
+    "license": "CC0-1.0",
+    "sha256": "211fd13fd059d2c7af30dac78421dd8fa4e984da6e760db73303b60de61b254c",
+    "size": 15195,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/power.png",
+    "local_path": "kenney_icons/power.png",
+    "license": "CC0-1.0",
+    "sha256": "2293017f5026e35643d0888b874469b555e44926576477c484a45afb998a5f7e",
+    "size": 15372,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/forward.png",
+    "local_path": "kenney_icons/forward.png",
+    "license": "CC0-1.0",
+    "sha256": "c6cb584576c5a4638ad6f883ff14700071b56f0bb83980b15ffc1baf6576f03b",
+    "size": 15117,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/stop.png",
+    "local_path": "kenney_icons/stop.png",
+    "license": "CC0-1.0",
+    "sha256": "3d2f271c0648ec70e5ee6a066078a5a36ec05096e269f57b32916ba67980e600",
+    "size": 15014,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/pause.png",
+    "local_path": "kenney_icons/pause.png",
+    "license": "CC0-1.0",
+    "sha256": "e2f5600a771c5da6e523ab1345ba9a4c5251c688933e0a6ff6c75e0982311e25",
+    "size": 15015,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/barsHorizontal.png",
+    "local_path": "kenney_icons/barsHorizontal.png",
+    "license": "CC0-1.0",
+    "sha256": "f734e1178e305be304bf6103bbdfa50ba080f6a079754241ccdf0fbfecb3315d",
+    "size": 15024,
+    "dims": "50x50"
+  },
+  {
+    "repo": "ereborstudios/kenney-game-icons",
+    "ref": "f1dda4cdf21a89a6ccd830ad9732901e8832977a",
+    "remote_path": "sprites/white/1x/menuGrid.png",
+    "local_path": "kenney_icons/menuGrid.png",
+    "license": "CC0-1.0",
+    "sha256": "51812470faaf764073419e61227c1b1104e2f42f75faf76a7cf29685f0d59b73",
+    "size": 15022,
+    "dims": "50x50"
+  }
+]

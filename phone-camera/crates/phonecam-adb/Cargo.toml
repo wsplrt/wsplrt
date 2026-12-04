@@ -1,0 +1,13 @@
+[package]
+name = "phonecam-adb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+parking_lot.workspace = true
+phonecam-diagnostics = { path = "../phonecam-diagnostics" }
+serde.workspace = true
+thiserror.workspace = true

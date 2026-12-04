@@ -1,0 +1,18 @@
+[package]
+name = "phonecam-vcam-driver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "phone_camera_vcam"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+parking_lot.workspace = true
+phonecam-pipeline = { path = "../phonecam-pipeline" }
+phonecam-vcam-ipc = { path = "../phonecam-vcam-ipc" }
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+windows-core.workspace = true

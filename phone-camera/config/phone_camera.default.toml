@@ -1,0 +1,68 @@
+# Phone camera — конфигурация по умолчанию (Rust + Direct2D + DirectShow/MF VirtualCam)
+
+[adb]
+adb_server_addr = "127.0.0.1:5037"
+adb_executable = "adb"
+preferred_serial = ""
+transport_mode = "Auto"          # Auto | Usb | TcpIp
+tcpip_endpoint = "192.168.1.50:5555"
+local_forward_port = 27183
+camera_facing = "Back"           # Back | Front
+capture_width = 1920
+capture_height = 1080
+target_fps = 60
+bitrate_bps = 8_000_000
+auto_reconnect = true
+reconnect_initial_ms = 500
+reconnect_max_ms = 5000
+
+[transform]
+scale = 1.0                      # 0.10 .. 4.00
+offset_x = 0.0                   # Смещение по X в пикселях выходного холста
+offset_y = 0.0                   # Смещение по Y в пикселях выходного холста
+rotation_deg = 0.0               # 0, 90, 180, 270 или произвольный угол (-180..180)
+flip_horizontal = false
+flip_vertical = false
+crop_left_px = 0
+crop_right_px = 0
+crop_top_px = 0
+crop_bottom_px = 0
+
+[color_filters]
+enabled = true
+brightness = 0.0                 # -1.0 .. +1.0
+contrast = 1.0                   #  0.0 ..  3.0
+saturation = 1.0                 #  0.0 ..  3.0
+gamma = 1.0                      #  0.2 ..  3.0
+temperature_kelvin = 6500.0      # 2500K (тёплый) .. 10000K (холодный), 6500K = нейтральный
+tint = 0.0                       # -1.0 (зелёный) .. +1.0 (пурпурный)
+sharpness = 0.15                 #  0.0 ..  2.0 (3x3 Unsharp Mask)
+
+[overlays]
+enable_frame_border = false
+frame_border_asset = "assets/ui/kenney_ui/blue_panel.png"
+frame_border_opacity = 0.85
+enable_watermark_logo = true
+watermark_asset = "assets/ui/kenney_icons/phone.png"
+watermark_anchor = "BottomRight" # TopLeft | TopRight | BottomLeft | BottomRight
+watermark_opacity = 0.65
+enable_vignette_mask = false
+vignette_strength = 0.35
+osd_label = ""
+
+[virtual_camera]
+device_name = "Phone camera"
+clsid = "{E47B9C31-8A4D-4F1E-9B62-7D31C5A80F19}"
+output_width = 1920
+output_height = 1080
+output_fps = 60
+preferred_pixel_format = "NV12"  # NV12 | YUY2 | BGRA32
+auto_start_stream = true
+
+[console]
+max_entries = 2000
+min_level = "Info"               # Trace | Info | Warn | Error
+show_adb = true
+show_pipeline = true
+show_vcam = true
+show_ui = true

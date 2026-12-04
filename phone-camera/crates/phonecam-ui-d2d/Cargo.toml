@@ -1,0 +1,18 @@
+[package]
+name = "phonecam-ui-d2d"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+parking_lot.workspace = true
+phonecam-adb = { path = "../phonecam-adb" }
+phonecam-diagnostics = { path = "../phonecam-diagnostics" }
+phonecam-pipeline = { path = "../phonecam-pipeline" }
+phonecam-vcam-ipc = { path = "../phonecam-vcam-ipc" }
+png.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+windows-core.workspace = true

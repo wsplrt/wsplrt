@@ -1,0 +1,25 @@
+[package]
+name = "phonecam-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "phone-camera"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+parking_lot.workspace = true
+phonecam-adb = { path = "../phonecam-adb" }
+phonecam-diagnostics = { path = "../phonecam-diagnostics" }
+phonecam-pipeline = { path = "../phonecam-pipeline" }
+phonecam-ui-d2d = { path = "../phonecam-ui-d2d" }
+phonecam-vcam-ipc = { path = "../phonecam-vcam-ipc" }
+serde.workspace = true
+toml.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+windows-core.workspace = true
