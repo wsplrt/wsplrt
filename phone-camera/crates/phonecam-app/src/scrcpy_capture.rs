@@ -7,11 +7,11 @@ use std::thread;
 use std::time::Duration;
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT};
 use windows::Win32::Graphics::Gdi::{
-    BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
-    SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HGDIOBJ, SRCCOPY,
+    BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC,
+    ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HGDIOBJ, SRCCOPY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    ClientToScreen, EnumWindows, GetClientRect, GetWindowThreadProcessId, IsWindowVisible,
+    EnumWindows, GetClientRect, GetWindowThreadProcessId, IsWindowVisible,
 };
 
 struct FindWindow {
@@ -51,7 +51,9 @@ fn capture_client(hwnd: HWND) -> Option<BgraFrame> {
         let width = (rect.right - rect.left).clamp(1, 4096) as u32;
         let height = (rect.bottom - rect.top).clamp(1, 4096) as u32;
         let mut origin = POINT { x: 0, y: 0 };
-        ClientToScreen(hwnd, &mut origin).ok()?;
+        if !ClientToScreen(hwnd, &mut origin).as_bool() {
+            return None;
+        }
 
         let screen_dc = GetDC(None);
         if screen_dc.is_invalid() { return None; }
