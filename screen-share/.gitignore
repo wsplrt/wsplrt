@@ -1,0 +1,7 @@
+# cloudflared скачивается сам при первом старте
+bin/
+*.log
+*.part
+# сборка бинарников (они публикуются GitHub Release, а не лежат в репозитории)
+node_modules/
+dist/

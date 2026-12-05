@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>screen-tunnel — демка экрана</title>
+<style>
+  :root{ --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#e6edf3; --mut:#8b949e;
+         --acc:#58a6ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  [hidden]{display:none!important}
+  button{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.primary{background:#1f6feb;border-color:#1f6feb;font-weight:600}
+  button.primary:hover{background:#388bfd}
+  button.danger{background:#6e2b27;border-color:#6e2b27}
+  select,input[type=text]{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+  label{display:flex;gap:8px;align-items:flex-start;cursor:pointer;color:var(--mut)}
+  input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc);flex:none;margin-top:2px}
+
+  /* ---------- зритель ---------- */
+  #viewerView{position:fixed;inset:0;background:#000}
+  #stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  #frame,#remote{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+  #remote{width:100%;height:100%}
+  #placeholder{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:var(--mut);text-align:center;padding:20px}
+  #placeholder .big{font-size:42px}
+  .chip{position:fixed;top:10px;left:10px;z-index:5;display:flex;gap:14px;flex-wrap:wrap;align-items:center;
+        background:rgba(22,27,34,.88);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-family:var(--mono);font-size:12px}
+  .chip b{color:var(--acc);font-weight:600}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:5px;vertical-align:1px}
+  .dot.on{background:var(--ok)}
+  #viewerBar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:8px;opacity:.35;transition:opacity .2s}
+  #viewerBar:hover{opacity:1}
+  #offlineBadge{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:5;background:#6e2b27;border:1px solid var(--bad);
+        border-radius:8px;padding:6px 12px;font-size:13px}
+  #soundBtn{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:6;padding:13px 24px;font-size:15px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+
+  /* ---------- хост ---------- */
+  #hostView{min-height:100%;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header .brand{font-family:var(--mono);font-weight:700}
+  header .brand span{color:var(--acc)}
+  main{flex:1;display:grid;grid-template-columns:1fr 340px;gap:0;min-height:0}
+  @media (max-width:900px){ main{grid-template-columns:1fr} }
+  #previewWrap{background:#000;display:flex;align-items:center;justify-content:center;min-height:320px;position:relative}
+  #preview{max-width:100%;max-height:calc(100vh - 60px);width:auto}
+  #previewHint{position:absolute;color:var(--mut);text-align:center;padding:20px}
+  aside{border-left:1px solid var(--line);background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+  @media (max-width:900px){ aside{border-left:none;border-top:1px solid var(--line)} }
+  aside h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .linkbox{display:flex;gap:8px}
+  .linkbox input{flex:1;min-width:0;font-family:var(--mono);font-size:12px}
+  .stats{font-family:var(--mono);font-size:12.5px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .stats dt{color:var(--mut)} .stats dd{text-align:right}
+  .hint{color:var(--mut);font-size:13px}
+  .hint b{color:var(--txt)}
+  #startBtn{width:100%;padding:13px;font-size:15px}
+  kbd{font-family:var(--mono);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+</style>
+</head>
+<body>
+
+<!-- ======================= ЗРИТЕЛЬ ======================= -->
+<div id="viewerView" hidden>
+  <div id="stage">
+    <img id="frame" alt="экран хоста" hidden>
+    <video id="remote" autoplay playsinline hidden></video>
+  </div>
+  <div id="placeholder">
+    <div class="big">🖥️</div>
+    <div id="placeholderText">Ждём, пока хост начнёт демонстрацию…</div>
+    <div class="hint" style="color:var(--mut);font-size:12px">как только он нажмёт «Начать», экран появится здесь</div>
+  </div>
+  <div class="chip">
+    <span><span class="dot" id="hostDot"></span><span id="hostState">хост офлайн</span></span>
+    <span>режим: <b id="modeLabel">MJPEG</b></span>
+    <span><b id="fpsLabel">—</b> fps</span>
+    <span><b id="kbpsLabel">—</b> кбит/с</span>
+    <span id="resLabel">—</span>
+    <span>👀 <b id="viewersLabel">0</b></span>
+  </div>
+  <div id="offlineBadge" hidden>Хост остановил демонстрацию — виден последний кадр</div>
+  <button id="soundBtn" class="primary" hidden>🔊 Включить звук</button>
+  <audio id="remoteAudio" autoplay></audio>
+  <div id="viewerBar">
+    <button id="muteBtn" title="Звук вкл/выкл">🔊</button>
+    <button id="fsBtn" title="Во весь экран (или двойной клик по видео)">⛶ Во весь экран</button>
+    <button id="rtcRetryBtn" title="Попробовать WebRTC ещё раз" hidden>↻ WebRTC</button>
+  </div>
+</div>
+
+<!-- ======================= ХОСТ ======================= -->
+<div id="hostView" hidden>
+  <header>
+    <div class="brand">screen<span>-</span>tunnel <span>// ты хост</span></div>
+    <span style="color:var(--mut)">кент смотрит по ссылке ниже · захват экрана — только после клика</span>
+  </header>
+  <main>
+    <div id="previewWrap">
+      <video id="preview" autoplay muted playsinline hidden></video>
+      <div id="previewHint">
+        <div style="font-size:42px;margin-bottom:10px">🎬</div>
+        Нажми <b style="color:var(--txt)">«Начать демонстрацию»</b> и выбери окно или весь экран.<br>
+        Кент увидит его по ссылке из панели справа.
+      </div>
+    </div>
+    <aside>
+      <button id="startBtn" class="primary">▶ Начать демонстрацию экрана</button>
+
+      <div>
+        <h2>Ссылка для кента</h2>
+        <div class="linkbox" style="margin-top:8px">
+          <input type="text" id="viewerLink" readonly>
+          <button id="copyBtn">Копировать</button>
+        </div>
+        <p class="hint" style="margin-top:6px">Любой, у кого есть ссылка, видит твой экран. Никому лишнему не давай.</p>
+      </div>
+
+      <div>
+        <h2>Качество (MJPEG — всегда работает через туннель)</h2>
+        <div class="row" style="margin-top:8px">
+          <select id="preset">
+            <option value="eco">Эконом · 960px · 10fps</option>
+            <option value="balance" selected>Баланс · 1280px · 15fps</option>
+            <option value="max">Макс · 1920px · 30fps</option>
+          </select>
+        </div>
+        <label style="margin-top:10px"><input type="checkbox" id="webrtcChk" checked>
+          <span>WebRTC — максимальная производительность (30–60fps, &lt;200мс; если NAT не пропустит — сам упадёт в MJPEG)</span></label>
+        <label style="margin-top:8px"><input type="checkbox" id="audioChk" checked>
+          <span>Звук с экрана — слышно и в WebRTC, и в MJPEG-режиме. В пикере выбери «весь экран» или вкладку и включи шаринг звука</span></label>
+      </div>
+
+      <div>
+        <h2>Телеметрия</h2>
+        <dl class="stats" style="margin-top:8px">
+          <dt>статус</dt><dd id="stState">готов</dd>
+          <dt>зрители</dt><dd id="stViewers">0</dd>
+          <dt>кадров/с</dt><dd id="stFps">—</dd>
+          <dt>исходящий поток</dt><dd id="stKbps">—</dd>
+          <dt>разрешение</dt><dd id="stRes">—</dd>
+          <dt>звук</dt><dd id="stAudio">—</dd>
+          <dt>отправлено</dt><dd id="stSent">0 кадров</dd>
+        </dl>
+      </div>
+
+      <p class="hint">💡 <b>Производительность:</b> статичная картинка не кодируется вообще (детект изменений
+      по мини-копии кадра), качество и fps сами подстраиваются под скорость канала и тормозных зрителей.
+      Зритель с плохим инетом дропает кадры сам — общий стрим не лагает.</p>
+      <p class="hint">⌨️ Остановить — кнопка выше или <kbd>Ctrl</kbd>+<kbd>C</kbd> в терминале сервера.</p>
+    </aside>
+  </main>
+</div>
+
+<script>
+'use strict';
+const P = new URLSearchParams(location.search);
+const isHost = P.get('role') === 'host';
+const token = P.get('k') || '';
+const $ = (id) => document.getElementById(id);
+const wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host +
+  '/?k=' + encodeURIComponent(token) + '&role=' + (isHost ? 'host' : 'viewer');
+
+let ws = null, wsRetry = 0;
+function connectWS(onOpen) {
+  try { ws = new WebSocket(wsUrl); } catch (e) { setTimeout(() => connectWS(onOpen), 1000); return; }
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { wsRetry = 0; onOpen && onOpen(); pingLoop(); };
+  ws.onclose = () => {
+    const delay = Math.min(5000, 700 * (++wsRetry));
+    setTimeout(() => connectWS(onOpen), delay);
+    if (!isHost) setPlaceholder('Переподключение к серверу…');
+  };
+  ws.onerror = () => { try { ws.close(); } catch {} };
+  return ws;
+}
+function sendJson(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function pingLoop() {  // RTT до сервера — для индикации задержки у зрителя
+  const t = Date.now();
+  sendJson({ type: 'ping', t });
+  if (ws && ws.readyState === 1) setTimeout(pingLoop, 4000);
+}
+
+/* ============================================================ ЗРИТЕЛЬ */
+if (!isHost) {
+  $('viewerView').hidden = false;
+  const img = $('frame'), video = $('remote'), audioEl = $('remoteAudio');
+  let lastUrl = null, frames = 0, bytes = 0, mode = 'MJPEG', webrtcWanted = P.get('webrtc') !== '0';
+  let pc = null, pcId = null, rtcDead = false, hostOnline = false;
+  let userMuted = false;
+  const mse = { ms: null, sb: null, queue: [], mime: '' };   // MSE-движок звука для MJPEG-режима
+
+  function setPlaceholder(txt) {
+    if (!img.hidden || !video.hidden) return;
+    $('placeholderText').textContent = txt;
+  }
+  function showFrame(buf) {
+    const url = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
+    img.onload = () => {
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = url;
+      $('resLabel').textContent = img.naturalWidth + '×' + img.naturalHeight;
+    };
+    img.src = url;
+    if (mode !== 'WEBRTC') { img.hidden = false; video.hidden = true; $('placeholder').hidden = true; }
+    frames++; bytes += buf.byteLength;
+  }
+
+  // ---------- звук в MJPEG-режиме: MediaRecorder-чанки хоста -> MSE -> <audio> ----------
+  // В WebRTC-режиме MSE-звук держим замьюченным, но буфер течёт: при падении WebRTC
+  // звук продолжится с того же места без разрыва и без повторного init-сегмента.
+  function applyMute() {
+    audioEl.muted = userMuted || mode === 'WEBRTC';
+    video.muted = userMuted || mode !== 'WEBRTC';
+  }
+  function resetAudio() {
+    mse.queue.length = 0; mse.sb = null; mse.ms = null; mse.mime = '';
+    try { audioEl.pause(); } catch {}
+    audioEl.removeAttribute('src');
+    try { audioEl.load(); } catch {}
+    $('soundBtn').hidden = true;
+  }
+  function pumpAudio() {
+    const sb = mse.sb;
+    if (!sb || sb.updating || !mse.queue.length) return;
+    try {  // на длинных сессиях чистим уже сыгранное из MSE-буфера, иначе упрёмся в квоту
+      if (audioEl.currentTime > 30 && sb.buffered.length) {
+        const end = sb.buffered.end(sb.buffered.length - 1);
+        if (end > 30) { sb.remove(0, end - 15); return; }   // updateend дёрнет pumpAudio снова
+      }
+    } catch {}
+    const chunk = mse.queue.shift();
+    try { sb.appendBuffer(chunk); }
+    catch (e) { console.warn('MSE append', e); mse.queue.length = 0; }
+  }
+  function tryPlayAudio() {
+    if (!audioEl.paused) return;
+    audioEl.play()
+      .then(() => { if (mode !== 'WEBRTC' && !audioEl.muted) $('soundBtn').hidden = true; })
+      .catch(() => { $('soundBtn').hidden = false; });   // autoplay-политика: нужен клик
+  }
+  function initAudio(mime) {
+    if (!window.MediaSource || !mime) return;
+    if (mse.mime === mime && mse.ms && mse.ms.readyState === 'open') return;
+    resetAudio();
+    mse.mime = mime;
+    const ms = new MediaSource();
+    mse.ms = ms;
+    audioEl.src = URL.createObjectURL(ms);
+    ms.addEventListener('sourceopen', () => {
+      try {
+        const sb = ms.addSourceBuffer(mime);
+        mse.sb = sb;
+        sb.addEventListener('updateend', pumpAudio);
+      } catch (e) { console.warn('MSE addSourceBuffer', mime, e); }
+      pumpAudio();
+      tryPlayAudio();
+    });
+  }
+  function enqueueAudio(buf) {
+    if (!mse.ms) return;   // init-сегмент ещё не пришёл — дропаем, иначе MSE захлебнётся
+    mse.queue.push(buf);
+    if (mse.queue.length > 300) mse.queue.splice(0, mse.queue.length - 300);
+    pumpAudio();
+    if (audioEl.paused) tryPlayAudio();
+  }
+  audioEl.addEventListener('playing', () => { if (mode !== 'WEBRTC' && !audioEl.muted) $('soundBtn').hidden = true; });
+  video.addEventListener('playing', () => { if (mode === 'WEBRTC' && !video.muted) $('soundBtn').hidden = true; });
+
+  setInterval(() => {  // статистика раз в секунду
+    $('fpsLabel').textContent = mode === 'WEBRTC' ? 'WebRTC' : frames;
+    $('kbpsLabel').textContent = mode === 'WEBRTC' ? 'WebRTC' : Math.round(bytes * 8 / 1024);
+    frames = 0; bytes = 0;
+  }, 1000);
+
+  function setMode(m) {
+    mode = m; $('modeLabel').textContent = m;
+    $('rtcRetryBtn').hidden = !(m === 'MJPEG' && webrtcWanted && hostOnline && !rtcDead);
+    if (m === 'WEBRTC') { video.hidden = false; img.hidden = true; $('placeholder').hidden = true; }
+    applyMute();
+    if (m === 'MJPEG') tryPlayAudio();   // вернули звук из MSE после падения WebRTC
+  }
+  function closePc() { if (pc) { try { pc.close(); } catch {} pc = null; pcId = null; } }
+  function failWebrtc() {
+    if (mode !== 'WEBRTC' && !pc) return;
+    closePc(); rtcDead = true; setMode('MJPEG');
+    if (img.src) { img.hidden = false; video.hidden = true; }
+    $('rtcRetryBtn').hidden = false;
+  }
+  function wantWebrtc() { if (webrtcWanted && !rtcDead) sendJson({ type: 'want-webrtc' }); }
+
+  async function handleSignal(msg) {
+    if (msg.type === 'offer') {
+      closePc(); rtcDead = false;
+      pc = new RTCPeerConnection({ iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] });
+      pcId = msg.from;
+      pc.addEventListener('track', (e) => {
+        video.srcObject = e.streams[0] || new MediaStream([e.track]);
+        setMode('WEBRTC');
+        video.play().catch(() => { $('soundBtn').hidden = false; });   // нет жеста юзера — попросим кликнуть
+      });
+      pc.addEventListener('connectionstatechange', () => {
+        if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) failWebrtc();
+        if (pc && pc.connectionState === 'connected') setMode('WEBRTC');
+      });
+      pc.addEventListener('icecandidate', (e) => {
+        if (e.candidate) sendJson({ type: 'ice', to: pcId, candidate: e.candidate });
+      });
+      await pc.setRemoteDescription(msg.sdp);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendJson({ type: 'answer', to: pcId, sdp: pc.localDescription });
+    } else if (msg.type === 'ice') {
+      if (pc && msg.candidate) {
+        try { await pc.addIceCandidate(msg.candidate); } catch {}
+      }
+    }
+  }
+
+  connectWS(() => {
+    sendJson({ type: 'hello', role: 'viewer' });
+    wantWebrtc();
+  });
+  // переподвешиваем обработчик на актуальный ws при каждом новом сокете (реконнект)
+  setInterval(() => {
+    if (!ws || ws._hooked) return;
+    ws._hooked = true;
+    ws.addEventListener('message', (ev) => {
+      if (ev.data instanceof ArrayBuffer) {
+        const u8 = new Uint8Array(ev.data);
+        if (u8[0] === 0x02) { enqueueAudio(ev.data.slice(1)); return; }        // аудио-чанк
+        showFrame(u8[0] === 0x01 ? ev.data.slice(1) : ev.data); return;       // видео-кадр
+      }
+      let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'hello') {
+        hostOnline = !!msg.hostOnline;
+        $('hostDot').classList.toggle('on', hostOnline);
+        $('hostState').textContent = hostOnline ? 'хост в эфире' : 'хост офлайн';
+        $('placeholder').hidden = hostOnline || !img.hidden;
+        if (hostOnline) wantWebrtc();
+      } else if (msg.type === 'host-status') {
+        hostOnline = msg.online;
+        $('hostDot').classList.toggle('on', hostOnline);
+        $('hostState').textContent = hostOnline ? 'хост в эфире' : 'хост офлайн';
+        $('offlineBadge').hidden = hostOnline || img.hidden;
+        if (!hostOnline) { closePc(); resetAudio(); setMode('MJPEG'); }
+        else { rtcDead = false; wantWebrtc(); }
+      } else if (msg.type === 'audio-init') {
+        initAudio(msg.mime);
+      } else if (msg.type === 'audio-off') {
+        resetAudio();
+      } else if (msg.type === 'viewer-count') {
+        $('viewersLabel').textContent = msg.n;
+      } else if (msg.type === 'offer' || msg.type === 'ice') {
+        handleSignal(msg);
+      } else if (msg.type === 'webrtc-off') {
+        rtcDead = true; setMode('MJPEG');
+      }
+    });
+  }, 200);
+
+  $('soundBtn').onclick = () => {   // жест юзера: autoplay со звуком после этого разрешён везде
+    userMuted = false; $('muteBtn').textContent = '🔊';
+    applyMute();
+    audioEl.play().catch(() => {});
+    video.play().catch(() => {});
+    $('soundBtn').hidden = true;
+  };
+  $('muteBtn').onclick = () => {
+    userMuted = !userMuted;
+    $('muteBtn').textContent = userMuted ? '🔇' : '🔊';
+    applyMute();
+  };
+  $('fsBtn').onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  };
+  $('stage').addEventListener('dblclick', () => $('fsBtn').click());
+  $('rtcRetryBtn').onclick = () => { rtcDead = false; wantWebrtc(); };
+}
+
+/* ============================================================ ХОСТ */
+if (isHost) {
+  $('hostView').hidden = false;
+  const PRESETS = {
+    eco:     { w: 960,  fps: 10, q: 0.60 },
+    balance: { w: 1280, fps: 15, q: 0.72 },
+    max:     { w: 1920, fps: 30, q: 0.82 },
+  };
+  const settings = { ...PRESETS.balance };
+  let eff = { fps: settings.fps, q: settings.q };       // адаптивные (AIMD)
+  const video = $('preview');
+  const canvas = document.createElement('canvas');
+  const cctx = canvas.getContext('2d', { alpha: false });
+  const sample = document.createElement('canvas'); sample.width = 32; sample.height = 18;
+  const sctx = sample.getContext('2d', { alpha: false, willReadFrequently: true });
+  let prevSample = null, sinceKey = 0;
+  let stream = null, running = false, timer = null, encoding = false, recorder = null;
+  let sentFrames = 0, sentBytes = 0, statFrames = 0, stableTicks = 0;
+  const pcs = new Map();                                // viewerId -> RTCPeerConnection
+
+  function viewerLink() {
+    const q = new URLSearchParams();
+    if (token) q.set('k', token);
+    if ($('webrtcChk').checked) q.set('webrtc', '1'); else q.set('webrtc', '0');
+    return location.origin + '/?' + q.toString();
+  }
+  function refreshLink() { $('viewerLink').value = viewerLink(); }
+  $('webrtcChk').onchange = refreshLink;
+  $('copyBtn').onclick = async () => {
+    refreshLink();
+    try { await navigator.clipboard.writeText($('viewerLink').value); }
+    catch { $('viewerLink').select(); document.execCommand('copy'); }
+    $('copyBtn').textContent = 'Скопировано ✓';
+    setTimeout(() => $('copyBtn').textContent = 'Копировать', 1500);
+  };
+  refreshLink();
+
+  $('preset').onchange = (e) => {
+    Object.assign(settings, PRESETS[e.target.value]);
+    eff = { fps: settings.fps, q: settings.q }; stableTicks = 0;
+  };
+
+  setInterval(() => {
+    $('stFps').textContent = running ? statFrames : '—';
+    $('stKbps').textContent = running ? Math.round(sentBytes * 8 / 1024) : '—';
+    if (running) { sentBytes = 0; }
+    statFrames = 0;
+  }, 1000);
+
+  // ---------- WebRTC (макс. производительность, сигналинг через WS) ----------
+  function preferCodecs(pc) {
+    try {
+      const caps = RTCRtpReceiver.getCapabilities('video');
+      const pref = ['video/VP9', 'video/H264', 'video/VP8']
+        .map((m) => caps.codecs.find((c) => c.mimeType === m)).filter(Boolean);
+      if (pref.length) {
+        const tr = pc.getTransceivers().find((t) => t.sender && t.sender.track &&
+          t.sender.track.kind === 'video');
+        if (tr) tr.setCodecPreferences(pref);
+      }
+    } catch {}
+  }
+  async function makeOffer(viewerId) {
+    if (!stream || !$('webrtcChk').checked) return;
+    closePc(viewerId);
+    const pc = new RTCPeerConnection({ iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] });
+    pcs.set(viewerId, pc);
+    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    preferCodecs(pc);
+    pc.addEventListener('icecandidate', (e) => {
+      if (e.candidate) sendJson({ type: 'ice', to: viewerId, candidate: e.candidate });
+    });
+    pc.addEventListener('connectionstatechange', () => {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') closePc(viewerId);
+    });
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      sendJson({ type: 'offer', to: viewerId, sdp: pc.localDescription });
+    } catch { closePc(viewerId); }
+  }
+  function closePc(id) {
+    const pc = pcs.get(id);
+    if (pc) { try { pc.close(); } catch {} pcs.delete(id); }
+  }
+  async function handleSignal(msg) {
+    if (msg.type === 'want-webrtc') {
+      if (!running) return;
+      if (!$('webrtcChk').checked) { sendJson({ type: 'webrtc-off', to: msg.from }); return; }
+      makeOffer(msg.from);
+    } else if (msg.type === 'answer') {
+      const pc = pcs.get(msg.from);
+      if (pc) { try { await pc.setRemoteDescription(msg.sdp); } catch {} }
+    } else if (msg.type === 'ice') {
+      const pc = pcs.get(msg.from);
+      if (pc && msg.candidate) { try { await pc.addIceCandidate(msg.candidate); } catch {} }
+    }
+  }
+
+  // ---------- MJPEG-цикл: грязный кадр? -> кодируем -> в WS ----------
+  function frameChanged() {
+    sctx.drawImage(video, 0, 0, 32, 18);
+    const data = sctx.getImageData(0, 0, 32, 18).data;
+    if (!prevSample) { prevSample = Uint8Array.from(data); return true; }
+    let diff = 0;
+    for (let i = 0; i < data.length; i += 16) diff += Math.abs(data[i] - prevSample[i]);
+    prevSample.set(data);
+    return diff > 40;   // почти статично — пропускаем кодирование и сеть
+  }
+  function adapt() {  // AIMD по буферу сокета: перегруз -> реже/хуже, свободно -> обратно к целевому
+    const buf = ws ? ws.bufferedAmount : 0;
+    if (buf > 256 * 1024) {
+      eff.fps = Math.max(5, eff.fps * 0.8);
+      eff.q = Math.max(0.45, eff.q - 0.08);
+      stableTicks = 0;
+    } else if (buf < 64 * 1024 && ++stableTicks > 30) {
+      eff.fps = Math.min(settings.fps, eff.fps + 1);
+      eff.q = Math.min(settings.q, eff.q + 0.02);
+      stableTicks = 0;
+    }
+  }
+  function pump() {
+    if (!running) return;
+    const t0 = performance.now();
+    adapt();
+    if (video.readyState >= 2 && ws && ws.readyState === 1 && !encoding && ws.bufferedAmount < 1024 * 1024) {
+      if (frameChanged() || ++sinceKey >= Math.max(30, eff.fps * 2)) {
+        sinceKey = 0;
+        const scale = Math.min(1, settings.w / (video.videoWidth || settings.w));
+        canvas.width = Math.max(2, Math.round(video.videoWidth * scale) & ~1);
+        canvas.height = Math.max(2, Math.round(video.videoHeight * scale) & ~1);
+        cctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        encoding = true;   // один encode за раз — кадры не перемешиваются
+        canvas.toBlob((blob) => {
+          encoding = false;
+          if (!blob || !running || !ws || ws.readyState !== 1) return;
+          blob.arrayBuffer().then((ab) => {
+            if (ws.readyState !== 1) return;
+            const out = new Uint8Array(ab.byteLength + 1);
+            out[0] = 0x01; out.set(new Uint8Array(ab), 1);   // 0x01 = видео, 0x02 = аудио
+            ws.send(out);
+            sentFrames++; sentBytes += out.byteLength; statFrames++;
+            $('stSent').textContent = sentFrames + ' кадров';
+            $('stRes').textContent = canvas.width + '×' + canvas.height +
+              ' · q=' + eff.q.toFixed(2) + ' · цель ' + Math.round(eff.fps) + 'fps';
+          });
+        }, 'image/jpeg', eff.q);
+      }
+    }
+    const delay = Math.max(0, 1000 / Math.max(1, eff.fps) - (performance.now() - t0));
+    timer = setTimeout(pump, delay);
+  }
+
+  // ---------- звук: MediaRecorder пишет только аудиодорожку, чанки — в WS зрителям ----------
+  // Так звук слышно даже в MJPEG-режиме (WebRTC его везёт сам через pc.addTrack выше).
+  function pickAudioMime() {
+    const list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus',
+                  'audio/mp4;codecs=mp4a.40.2', 'audio/mp4'];
+    return (window.MediaRecorder && list.find((m) => MediaRecorder.isTypeSupported(m))) || '';
+  }
+  function startAudioTrack() {
+    const at = stream.getAudioTracks()[0];
+    if (!at) {
+      $('stAudio').textContent = 'нет дорожки: в пикере выбери экран/вкладку и включи звук';
+      return;
+    }
+    if (!window.MediaRecorder) { $('stAudio').textContent = 'браузер не умеет MediaRecorder'; return; }
+    recorder = new MediaRecorder(new MediaStream([at]), {
+      mimeType: pickAudioMime() || undefined,
+      audioBitsPerSecond: 128000,
+    });
+    recorder.ondataavailable = (e) => {
+      if (!e.data.size || !running || !ws || ws.readyState !== 1) return;
+      e.data.arrayBuffer().then((ab) => {
+        if (!running || !ws || ws.readyState !== 1) return;
+        const out = new Uint8Array(ab.byteLength + 1);
+        out[0] = 0x02; out.set(new Uint8Array(ab), 1);
+        ws.send(out);
+      });
+    };
+    recorder.onerror = () => { $('stAudio').textContent = 'ошибка записи звука'; };
+    recorder.start(250);   // чанк каждые 250мс — низкая задержка при живом потоке
+    const mime = recorder.mimeType || pickAudioMime();
+    sendJson({ type: 'audio-init', mime });
+    $('stAudio').textContent = 'в эфире · ' + mime.replace('audio/', '');
+  }
+
+  async function start() {
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 60 }, resizeMode: 'content' },
+        audio: $('audioChk').checked,
+      });
+    } catch (e) {
+      $('stState').textContent = 'захват отменён / запрещён';
+      return;
+    }
+    try { stream.getVideoTracks()[0].contentHint = 'detail'; } catch {}  // текст резче, чем motion
+    video.srcObject = stream; video.hidden = false; $('previewHint').hidden = true;
+    stream.getVideoTracks()[0].addEventListener('ended', stop);
+    running = true; prevSample = null; sinceKey = 0;
+    eff = { fps: settings.fps, q: settings.q };
+    $('startBtn').textContent = '⏹ Остановить демонстрацию';
+    $('startBtn').classList.remove('primary'); $('startBtn').classList.add('danger');
+    $('stState').textContent = 'в эфире (MJPEG' + ($('webrtcChk').checked ? ' + WebRTC' : '') + ')';
+    sendJson({ type: 'hello', role: 'host' });
+    if ($('audioChk').checked) startAudioTrack();
+    else $('stAudio').textContent = 'выключен галочкой выше';
+    pump();
+  }
+  function stop() {
+    running = false;
+    clearTimeout(timer);
+    if (recorder) { try { recorder.stop(); } catch {} recorder = null; }
+    sendJson({ type: 'audio-off' });
+    $('stAudio').textContent = '—';
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    for (const id of [...pcs.keys()]) closePc(id);
+    video.srcObject = null; video.hidden = true; $('previewHint').hidden = false;
+    $('startBtn').textContent = '▶ Начать демонстрацию экрана';
+    $('startBtn').classList.remove('danger'); $('startBtn').classList.add('primary');
+    $('stState').textContent = 'остановлено';
+  }
+  $('startBtn').onclick = () => (running ? stop() : start());
+
+  connectWS(() => sendJson({ type: 'hello', role: 'host' }));
+  setInterval(() => {
+    if (!ws || ws._hooked) return;
+    ws._hooked = true;
+    ws.addEventListener('message', (ev) => {
+      if (ev.data instanceof ArrayBuffer) return;
+      let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'viewer-count') $('stViewers').textContent = msg.n;
+      else if (['want-webrtc', 'answer', 'ice'].includes(msg.type)) handleSignal(msg);
+      else if (msg.type === 'replaced') { if (running) stop(); $('stState').textContent = 'другой хост перехватил эфир'; }
+    });
+  }, 200);
+}
+</script>
+</body>
+</html>

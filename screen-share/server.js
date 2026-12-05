@@ -1,0 +1,487 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * screen-tunnel — демка экрана по ссылке.
+ *
+ * Один процесс, ноль зависимостей (только Node >= 18):
+ *   1. HTTP + WebSocket сервер на Node stdlib (свой RFC6455, без `ws`).
+ *   2. Автоматически качает cloudflared (если нет) и поднимает
+ *      Cloudflare Quick Tunnel -> https://*.trycloudflare.com
+ *   3. Хост стримит экран и звук (MJPEG+MediaRecorder через WS + опционально WebRTC),
+ *      сервер раздаёт кадры/чанки зрителям с учётом backpressure.
+ *
+ * Бинарный протокол WS от хоста: 1-й байт 0x01 = видео-кадр JPEG, 0x02 = аудио-чанк.
+ * Запуск:  node server.js [--no-tunnel] [--port 8787] [--no-auth] ...
+ */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawn, spawnSync } = require('node:child_process');
+const { pipeline } = require('node:stream/promises');
+
+const ROOT = __dirname;
+// В собранном бинарнике (pkg) __dirname — виртуальный снапшот, писать туда нельзя:
+// cloudflared кладём рядом с исполняемым файлом.
+const WRITABLE_ROOT = process.pkg ? path.dirname(process.execPath) : ROOT;
+const BIN_DIR = path.join(WRITABLE_ROOT, 'bin');
+const INDEX_HTML = fs.readFileSync(path.join(ROOT, 'public', 'index.html'));
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const MAX_PAYLOAD = 4 * 1024 * 1024;      // один кадр MJPEG весит << 1 МБ
+const VIEWER_HIGH_WATER = 1 << 20;        // дропаем кадры медленным зрителям
+
+// ------------------------------------------------------------------ конфиг
+function parseArgs(argv) {
+  const cfg = {
+    port: Number(process.env.PORT) || 8787,
+    host: null,                            // null = авто (туннель -> 127.0.0.1)
+    tunnel: true,
+    open: true,
+    auth: true,
+    token: process.env.SHARE_TOKEN || null,
+    tunnelToken: process.env.CLOUDFLARE_TUNNEL_TOKEN || null,
+    publicUrl: process.env.PUBLIC_URL || null,
+    bin: process.env.CLOUDFLARED_BIN || null,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const next = () => argv[++i];
+    switch (a) {
+      case '--port': cfg.port = Number(next()); break;
+      case '--host': cfg.host = next(); break;
+      case '--no-tunnel': cfg.tunnel = false; break;
+      case '--tunnel': cfg.tunnel = true; break;
+      case '--no-open': cfg.open = false; break;
+      case '--open': cfg.open = true; break;
+      case '--no-auth': cfg.auth = false; break;
+      case '--token': cfg.token = next(); break;
+      case '--tunnel-token': cfg.tunnelToken = next(); break;
+      case '--public-url': cfg.publicUrl = next(); break;
+      case '--bin': cfg.bin = next(); break;
+      case '-h': case '--help':
+        console.log(`screen-tunnel — демка экрана по Cloudflare-туннелю
+
+  node server.js [опции]
+    --port N             порт сервера (default 8787, если занят -> +1)
+    --host H             адрес бинда (default: 127.0.0.1 с туннелем, 0.0.0.0 без)
+    --no-tunnel          без туннеля (только localhost/LAN)
+    --no-open            не открывать браузер хоста автоматически
+    --no-auth            без токена (ссылка открыта всем, кто знает URL)
+    --token X            свой токен доступа (?k=X)
+    --tunnel-token X     именованный туннель Cloudflare (run --token)
+    --public-url U       публичный URL для именованного туннеля
+    --bin PATH           путь к cloudflared вручную
+  env: PORT, SHARE_TOKEN, CLOUDFLARE_TUNNEL_TOKEN, PUBLIC_URL, CLOUDFLARED_BIN`);
+        process.exit(0);
+      default:
+        console.error(`Неизвестный флаг: ${a} (см. --help)`); process.exit(2);
+    }
+  }
+  if (cfg.tunnelToken) cfg.tunnel = true;
+  if (!cfg.host) cfg.host = cfg.tunnel ? '127.0.0.1' : '0.0.0.0';
+  if (cfg.auth && !cfg.token) cfg.token = crypto.randomBytes(9).toString('base64url');
+  return cfg;
+}
+const cfg = parseArgs(process.argv.slice(2));
+const tokenOk = (k) => !cfg.auth || (typeof k === 'string' && k.length === cfg.token.length &&
+  crypto.timingSafeEqual(Buffer.from(k), Buffer.from(cfg.token)));
+
+// ------------------------------------------------------- WebSocket (RFC6455)
+function encodeFrame(opcode, payload) {
+  const len = payload.length;
+  let header;
+  if (len < 126) { header = Buffer.from([0x80 | opcode, len]); }
+  else if (len < 65536) {
+    header = Buffer.alloc(4); header[0] = 0x80 | opcode; header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.alloc(10); header[0] = 0x80 | opcode; header[1] = 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+  return Buffer.concat([header, payload]);
+}
+
+class WSConn {
+  constructor(socket, onMessage, onClose) {
+    this.socket = socket;
+    this.onMessage = onMessage;
+    this.onClose = onClose;
+    this.buf = Buffer.alloc(0);
+    this.fragOp = 0; this.fragChunks = []; this.fragLen = 0;
+    this.dead = false;
+    socket.on('data', (c) => this.feed(c));
+    socket.on('close', () => this.fail());
+    socket.on('error', () => this.fail());
+  }
+  fail() { if (!this.dead) { this.dead = true; try { this.onClose(); } catch {} } }
+  close() { this.dead = true; try { this.socket.destroy(); } catch {} }
+  feed(chunk) {
+    this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
+    for (;;) {
+      const b = this.buf;
+      if (b.length < 2) return;
+      const fin = b[0] & 0x80, op = b[0] & 0x0f;
+      const masked = b[1] & 0x80;
+      let len = b[1] & 0x7f, off = 2;
+      if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
+      if (len > MAX_PAYLOAD) return this.close();
+      let mask = null;
+      if (masked) { if (b.length < off + 4) return; mask = b.subarray(off, off + 4); off += 4; }
+      if (b.length < off + len) return;                       // ждём остаток кадра
+      let payload = b.subarray(off, off + len);
+      this.buf = b.subarray(off + len);
+      if (mask) {                                             // браузерные кадры маскированы
+        payload = Buffer.from(payload);
+        for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
+      }
+      if (op === 0x8) { this.sendFrame(0x8, Buffer.alloc(0)); return this.close(); }
+      if (op === 0x9) { this.sendFrame(0xA, payload); continue; }   // ping -> pong
+      if (op === 0xA) continue;                                       // pong
+      if (op === 0x0) {                                               // continuation
+        this.fragChunks.push(payload); this.fragLen += payload.length;
+        if (this.fragLen > MAX_PAYLOAD) return this.close();
+      } else { this.fragOp = op; this.fragChunks = [payload]; this.fragLen = payload.length; }
+      if (fin) {
+        const full = this.fragChunks.length === 1 ? this.fragChunks[0] : Buffer.concat(this.fragChunks);
+        const opcode = this.fragOp;
+        this.fragChunks = []; this.fragLen = 0; this.fragOp = 0;
+        try { this.onMessage(opcode, full); } catch { return this.close(); }
+      }
+    }
+  }
+  sendFrame(opcode, payload) {
+    if (this.dead || this.socket.destroyed) return false;
+    try { this.socket.write(encodeFrame(opcode, payload)); return true; } catch { return false; }
+  }
+  sendBuffer(buf) {  // уже готовый кадр — один Buffer на всех зрителей
+    if (this.dead || this.socket.destroyed) return false;
+    try { this.socket.write(buf); return true; } catch { return false; }
+  }
+  sendText(str) { return this.sendFrame(0x1, Buffer.from(str)); }
+  sendJson(obj) { return this.sendText(JSON.stringify(obj)); }
+}
+
+// ------------------------------------------------------------------- сервер
+let hostClient = null;
+const viewers = new Set();
+let lastFrame = null;                    // последний JPEG — новому зрителю мгновенно
+let audioMime = null;                    // mime MediaRecorder-сессии хоста (напр. audio/webm;codecs=opus)
+let audioInitChunk = null;               // первый чанк (EBML/init-сегмент) — без него MSE не заведётся у поздних
+const stats = { frames: 0, audioChunks: 0, bytes: 0, dropped: 0, startedAt: Date.now() };
+let listenPort = cfg.port;
+
+function sendViewerCount() {
+  const msg = JSON.stringify({ type: 'viewer-count', n: viewers.size });
+  if (hostClient) hostClient.sendText(msg);
+  for (const v of viewers) v.sendText(msg);
+}
+function broadcastHostStatus(online) {
+  const msg = JSON.stringify({ type: 'host-status', online });
+  for (const v of viewers) v.sendText(msg);
+}
+
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/healthz') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify({
+      ok: true, hostOnline: !!hostClient, viewers: viewers.size,
+      frames: stats.frames, audioChunks: stats.audioChunks, audioMime,
+      uptimeSec: Math.round((Date.now() - stats.startedAt) / 1000),
+    }));
+  }
+  if (u.pathname === '/' || u.pathname === '/index.html') {
+    if (!tokenOk(u.searchParams.get('k'))) {
+      res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end('401 · нужен токен: открой ссылку с ?k=... (её печатает сервер при старте)\n');
+    }
+    res.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+    });
+    return res.end(INDEX_HTML);
+  }
+  res.writeHead(404, { 'content-type': 'text/plain' }); res.end('404\n');
+});
+
+server.on('upgrade', (req, socket, head) => {
+  const u = new URL(req.url, 'http://x');
+  const key = req.headers['sec-websocket-key'];
+  if (!key || !tokenOk(u.searchParams.get('k'))) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); socket.destroy(); return;
+  }
+  const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
+  socket.write(
+    'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+    `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  socket.setNoDelay(true);
+
+  const client = {
+    id: crypto.randomBytes(4).toString('hex'),
+    role: u.searchParams.get('role') === 'host' ? 'host' : 'viewer',
+    conn: null,
+    sendJson: (o) => conn.sendJson(o),
+    sendText: (s) => conn.sendText(s),
+  };
+  const conn = new WSConn(socket,
+    (op, payload) => onWsMessage(client, op, payload),
+    () => onWsClose(client));
+  client.conn = conn;
+
+  if (client.role === 'host') {
+    if (hostClient && hostClient !== client) { hostClient.sendJson({ type: 'replaced' }); hostClient.conn.close(); }
+    hostClient = client;
+    broadcastHostStatus(true);
+    sendViewerCount();
+  } else {
+    viewers.add(client);
+    client.sendJson({ type: 'hello', id: client.id, hostOnline: !!hostClient });
+    if (lastFrame) conn.sendBuffer(encodeFrame(0x2, lastFrame));   // сразу картинка
+    if (audioMime) {                                               // сразу звук (init-сегмент + дальше живой поток)
+      client.sendJson({ type: 'audio-init', mime: audioMime });
+      if (audioInitChunk) conn.sendBuffer(encodeFrame(0x2, audioInitChunk));
+    }
+    sendViewerCount();
+  }
+  if (head && head.length) conn.feed(head);
+});
+
+function onWsMessage(client, op, payload) {
+  if (op === 0x2) {                                   // бинарный пакет от хоста
+    if (client !== hostClient) return;
+    // Протокол: 1-й байт 0x02 = аудио-чанк (MSE), иначе видео-кадр JPEG (0x01 или legacy без префикса)
+    const isAudio = payload[0] === 0x02;
+    stats.bytes += payload.length;
+    if (isAudio) {
+      stats.audioChunks++;
+      if (!audioInitChunk) audioInitChunk = payload;   // init-сегмент для поздних зрителей
+    } else {
+      lastFrame = payload;
+      stats.frames++;
+    }
+    const frame = encodeFrame(0x2, payload);         // собираем один раз на всех
+    // Аудио дропать нельзя (порвёт поток MSE) — для него порог backpressure в 4 раза выше
+    const limit = isAudio ? VIEWER_HIGH_WATER * 4 : VIEWER_HIGH_WATER;
+    for (const v of viewers) {
+      if (v.conn.socket.writableLength > limit) { stats.dropped++; continue; }
+      v.conn.sendBuffer(frame);
+    }
+    return;
+  }
+  let msg;
+  try { msg = JSON.parse(payload.toString()); } catch { return; }
+  switch (msg.type) {
+    case 'hello':                                     // клиент мог поменять роль
+      if (msg.role === 'host' && client.role !== 'host') {
+        client.role = 'host';
+        if (hostClient && hostClient !== client) hostClient.conn.close();
+        hostClient = client; viewers.delete(client);
+        broadcastHostStatus(true); sendViewerCount();
+      } else if (msg.role === 'viewer' && client.role !== 'viewer') {
+        client.role = 'viewer'; viewers.add(client);
+        if (hostClient === client) { hostClient = null; broadcastHostStatus(false); }
+        sendViewerCount();
+      }
+      break;
+    case 'ping':
+      client.sendJson({ type: 'pong', t: msg.t }); break;
+    case 'want-webrtc': case 'offer': case 'answer': case 'ice':
+      msg.from = client.id;                           // сигналинг WebRTC: хост <-> зритель
+      if (client.role === 'host') {
+        const to = viewersById(msg.to);
+        if (to) to.sendJson(msg);
+      } else if (hostClient) hostClient.sendJson(msg);
+      break;
+    case 'audio-init': case 'audio-off':              // звук: старт/конец MediaRecorder-сессии -> всем зрителям
+      if (client === hostClient) {
+        if (msg.type === 'audio-init') { audioMime = msg.mime || null; audioInitChunk = null; }
+        else { audioMime = null; audioInitChunk = null; }
+        const s = JSON.stringify(msg.type === 'audio-init'
+          ? { type: 'audio-init', mime: audioMime } : { type: 'audio-off' });
+        for (const v of viewers) v.conn.sendText(s);
+      }
+      break;
+    case 'stats':                                     // телеметрия хоста -> зрителям
+      if (client === hostClient) {
+        const s = JSON.stringify({ type: 'host-stats', ...msg.data });
+        for (const v of viewers) v.conn.sendText(s);
+      }
+      break;
+  }
+}
+function viewersById(id) { for (const v of viewers) if (v.id === id) return v; return null; }
+function onWsClose(client) {
+  if (hostClient === client) { hostClient = null; audioMime = null; audioInitChunk = null; broadcastHostStatus(false); }
+  if (viewers.delete(client)) sendViewerCount();
+}
+
+// ------------------------------------------------------------- cloudflared
+function cloudflaredAsset() {
+  const a = process.arch === 'arm64' ? 'arm64' : 'amd64';
+  if (process.platform === 'win32') return `cloudflared-windows-${a}.exe`;
+  if (process.platform === 'darwin') return `cloudflared-darwin-${a}`;
+  return `cloudflared-linux-${a}`;
+}
+function findCloudflared() {
+  if (cfg.bin) return cfg.bin;
+  const local = path.join(BIN_DIR, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+  if (fs.existsSync(local)) return local;
+  const probe = process.platform === 'win32' ? 'where' : 'which';
+  const r = spawnSync(probe, ['cloudflared'], { encoding: 'utf8' });
+  if (r.status === 0 && r.stdout.trim()) return r.stdout.trim().split('\n')[0].trim();
+  return null;
+}
+async function downloadCloudflared() {
+  const asset = cloudflaredAsset();
+  const url = `https://github.com/cloudflare/cloudflared/releases/latest/download/${asset}`;
+  const dest = path.join(BIN_DIR, asset.startsWith('cloudflared-windows') ? 'cloudflared.exe' : 'cloudflared');
+  const tmp = dest + '.part';
+  fs.mkdirSync(BIN_DIR, { recursive: true });
+  console.log(`⬇️  cloudflared не найден — качаю ${asset} с GitHub…`);
+  try {
+    const res = await fetch(url, { redirect: 'follow' });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    await pipeline(res.body, fs.createWriteStream(tmp));
+  } catch (e) {  // fallback: системный curl (напр., если fetch упёрся в прокси)
+    console.log(`   fetch не вышел (${e.cause?.message || e.message}), пробую curl…`);
+    try { fs.rmSync(tmp, { force: true }); } catch {}
+    const tool = spawnSync('curl', ['-fL', '-o', tmp, url], { encoding: 'utf8', timeout: 300000 });
+    if (tool.status !== 0) {
+      try { fs.rmSync(tmp, { force: true }); } catch {}
+      throw new Error(`fetch: ${e.cause?.message || e.message}; curl недоступен/упал`);
+    }
+  }
+  fs.renameSync(tmp, dest);
+  if (process.platform !== 'win32') fs.chmodSync(dest, 0o755);
+  console.log(`✅ cloudflared -> ${dest}`);
+  return dest;
+}
+
+let tunnelChild = null, shuttingDown = false, tunnelAttempts = 0, tunnelUrl = null;
+
+function pathWithToken(role) {
+  const q = new URLSearchParams();
+  if (cfg.auth) q.set('k', cfg.token);
+  if (role) q.set('role', role);
+  const s = q.toString();
+  return '/' + (s ? `?${s}` : '');
+}
+function localBase() { return `http://127.0.0.1:${listenPort}`; }
+
+function copyToClipboard(text) {
+  try {
+    const cmds = process.platform === 'win32' ? [['clip.exe', []]]
+      : process.platform === 'darwin' ? [['pbcopy', []]]
+      : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']], ['xsel', ['--clipboard', '--input']]];
+    for (const [cmd, args] of cmds) {
+      const r = spawnSync(cmd, args, { input: text, timeout: 2000 });
+      if (r.status === 0) return true;
+    }
+  } catch {}
+  return false;
+}
+function openBrowser(url) {
+  try {
+    const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+      : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+    spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+  } catch {}
+}
+
+function printLinks(publicUrl) {
+  const viewer = publicUrl.replace(/\/$/, '') + pathWithToken('viewer');
+  const host = publicUrl.replace(/\/$/, '') + pathWithToken('host');
+  const localHost = localBase() + pathWithToken('host');
+  const copied = copyToClipboard(viewer) ? ' (уже в буфере обмена)' : '';
+  console.log(`
+┌──────────────────────────────────────────────────────────────
+│  👀 КЕНТ ОТКРЫВАЕТ ЭТУ ССЫЛКУ (экран виден ему в браузере):
+│  ${viewer}${copied}
+│
+│  🎬 ТЫ — хост, открой (захват экрана там):
+│  ${localHost}
+│  Публичная ссылка хоста: ${host}
+└──────────────────────────────────────────────────────────────`);
+  if (cfg.open) openBrowser(localHost);
+}
+
+async function startTunnel() {
+  if (!cfg.tunnel) { printLinks(localBase()); return; }
+  let bin = findCloudflared();
+  if (!bin) {
+    try { bin = await downloadCloudflared(); }
+    catch (e) {
+      console.error(`❌ Не смог скачать cloudflared (${e.message}).
+   Поставь вручную: https://developers.cloudflare.com/cloudflared/get-started/`);
+      console.error('   Продолжаю без туннеля — ссылки только localhost/LAN.');
+      printLinks(localBase()); return;
+    }
+  }
+  if (cfg.tunnelToken && cfg.publicUrl) { tunnelUrl = cfg.publicUrl; printLinks(cfg.publicUrl); }
+  spawnTunnel(bin);
+}
+
+function spawnTunnel(bin) {
+  const args = cfg.tunnelToken
+    ? ['tunnel', 'run', '--token', cfg.tunnelToken]
+    : ['tunnel', '--url', `http://127.0.0.1:${listenPort}`, '--no-autoupdate'];
+  console.log('🚇 Поднимаю Cloudflare Tunnel…');
+  const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  tunnelChild = child;
+  let buf = '', found = false;
+  const onData = (d) => {
+    buf += d.toString();
+    if (buf.length > 8192) buf = buf.slice(-4096);
+    if (!found && !cfg.tunnelToken) {
+      const m = buf.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+      if (m) {
+        found = true; tunnelAttempts = 0; tunnelUrl = m[0];
+        printLinks(m[0]);
+      }
+    }
+  };
+  child.stdout.on('data', onData);
+  child.stderr.on('data', onData);
+  child.on('error', (e) => console.error(`❌ cloudflared: ${e.message}`));
+  child.on('exit', (code) => {
+    if (tunnelChild === child) tunnelChild = null;
+    if (shuttingDown) return;
+    if (++tunnelAttempts > 6) {
+      console.error('❌ Туннель несколько раз упал — сдаюсь. Работаю по localhost/LAN.');
+      if (!tunnelUrl) printLinks(localBase());
+      return;
+    }
+    const wait = Math.min(30000, 1000 * 2 ** tunnelAttempts);
+    console.error(`⚠️  cloudflared завершился (код ${code}), рестарт через ${wait / 1000}с…`);
+    setTimeout(() => { if (!shuttingDown) spawnTunnel(bin); }, wait);
+  });
+}
+
+// --------------------------------------------------------------------- старт
+function listen(port, triesLeft) {
+  server.once('error', (e) => {
+    if (e.code === 'EADDRINUSE' && triesLeft > 0) {
+      console.log(`⚠️  Порт ${port} занят, пробую ${port + 1}…`);
+      listen(port + 1, triesLeft - 1);
+    } else { console.error(`❌ ${e.message}`); process.exit(1); }
+  });
+  server.listen(port, cfg.host, () => {
+    listenPort = port;
+    console.log(`\n🖥️  screen-tunnel · http://${cfg.host}:${port}` +
+      `${cfg.auth ? ' · токен выдан' : ' · БЕЗ авторизации'}`);
+    startTunnel();
+  });
+}
+function shutdown() {
+  shuttingDown = true;
+  try { tunnelChild && tunnelChild.kill(); } catch {}
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 800).unref();
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+listen(cfg.port, 20);

@@ -1,0 +1,102 @@
+name: screen-tunnel builds
+
+# Бинарники screen-tunnel для Windows/Linux.
+# Релиз собирается пушем тега screen-tunnel-vX.Y.Z (или вручную: workflow_dispatch -> только артефакты).
+
+on:
+  push:
+    tags:
+      - 'screen-tunnel-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x64
+            target: node22-linux-x64
+            out: screen-tunnel-linux-x64
+          - os: windows-latest
+            label: win-x64
+            target: node22-win-x64
+            out: screen-tunnel-win-x64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pkg
+        working-directory: screen-share
+        run: npm install --no-save @yao-pkg/pkg@latest
+      - name: Build binary
+        working-directory: screen-share
+        run: npx @yao-pkg/pkg server.js --compress Brotli --targets ${{ matrix.target }} --output dist/${{ matrix.out }}
+      - name: Smoke test (linux)
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x screen-share/dist/screen-tunnel-linux-x64
+          ./screen-share/dist/screen-tunnel-linux-x64 --no-tunnel --no-auth --no-open --port 8799 &
+          PID=$!
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8799/healthz && break || sleep 0.5; done
+          curl -sf http://127.0.0.1:8799/ | grep -q soundBtn
+          kill $PID || true
+      - name: Smoke test (windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "screen-share\dist\screen-tunnel-win-x64.exe" -ArgumentList "--no-tunnel","--no-auth","--no-open","--port","8799" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 3
+          curl.exe -sf http://127.0.0.1:8799/healthz
+          curl.exe -sf http://127.0.0.1:8799/ | Select-String soundBtn
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.out }}
+          path: screen-share/dist/${{ matrix.out }}
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    if: startsWith(github.ref, 'refs/tags/screen-tunnel-')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum screen-tunnel-linux-x64 screen-tunnel-win-x64.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: screen-tunnel ${{ github.ref_name }}
+          body: |
+            ## screen-tunnel ${{ github.ref_name }} — демка экрана по ссылке
+
+            Готовые бинарники (Node.js не нужен, один файл):
+
+            - **Windows:** `screen-tunnel-win-x64.exe` — запусти файл. SmartScreen может ругнуться на неизвестного издателя: «Подробнее → Выполнить в любом случае». cloudflared докачается сам в папку `bin\` рядом с exe.
+            - **Linux:** `screen-tunnel-linux-x64` — `chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64`
+
+            Запусти файл → откроется браузер хоста → «Начать демонстрацию экрана» → скопируй ссылку кенту (плашка в терминале / кнопка на странице хоста). Звук включён по умолчанию: в пикере захвата выбери «весь экран» или вкладку и включи шаринг звука. Зрителю может понадобиться один клик «🔊 Включить звук» (политика автоплея браузеров).
+
+            Флаги, сборка из исходников и подробности — в `screen-share/README.md`.
+          files: |
+            artifacts/screen-tunnel-linux-x64
+            artifacts/screen-tunnel-win-x64.exe
+            artifacts/SHA256SUMS.txt
