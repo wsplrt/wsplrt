@@ -16,13 +16,13 @@
 
 ## ⬇️ Готовые бинарники (Node не нужен)
 
-**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.3.0)** — прямые ссылки:
+**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.3.1)** — прямые ссылки:
 
-- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.0/screen-tunnel-win-x64.exe)
+- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.1/screen-tunnel-win-x64.exe)
   — запусти файл. SmartScreen может ругнуться на неизвестного издателя: «Подробнее → Выполнить в любом случае». `cloudflared` докачается сам в папку `bin\` рядом с exe.
-- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.0/screen-tunnel-linux-x64)
+- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.1/screen-tunnel-linux-x64)
   — `chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64`
-- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.0/SHA256SUMS.txt) — контрольные суммы
+- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.1/SHA256SUMS.txt) — контрольные суммы
 
 **Архивы прямо в репозитории** (zip по платформам, лимит GitHub 100MB на файл не даёт один общий):
 
@@ -78,7 +78,7 @@ npm run build:win     # dist/screen-tunnel-win-x64.exe
 - Хост может добавить микрофон поверх системного/вкладочного звука, выключать его кнопкой и регулировать усиление. Есть браузерные `noiseSuppression`, `echoCancellation`, `autoGainControl`; эффект зависит от микрофона/браузера.
 - Зритель регулирует громкость ползунком и может быстро заглушить звук.
 - Чат общий для хоста и зрителей: текст, эмодзи и картинки/GIF/WebP как файл до 512 КБ; вложение ограничено одним за 10 секунд, текст — 6 сообщений за 10 секунд на подключение. История хранится только пока страница открыта.
-- «🔒 Временно скрыть экран» заменяет передаваемый кадр размытым фоном и надписью «СКРЫТНАЯ ИНФА, БРАТИКИ». Скрытый композит используется и для WebRTC, и для MJPEG; исходная дорожка экрана не отправляется зрителю в этом режиме.
+- «🔒 Временно скрыть экран» заменяет передаваемый кадр размытым фоном и надписью «СКРЫТНАЯ ИНФА, БРАТИКИ». Кнопка «⏸ Показать “Отошёл”» выводит на трансляцию затемнённую плашку «ОТОШЁЛ, СКОРО ВЕРНУСЬ»; второй клик возвращает экран. Скрытый композит используется и для WebRTC, и для MJPEG; исходная дорожка экрана не отправляется зрителю в этом режиме.
 
 ## 📶 Лимиты канала и защита прямого режима
 

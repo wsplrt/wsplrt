@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
           PAGE=$(curl -sf http://127.0.0.1:8799/)
-          for NEEDLE in soundBtn viewerChatPanel hostChatMessages privacyBtn micChk budgetMbps; do
+          for NEEDLE in soundBtn viewerChatPanel hostChatMessages privacyBtn awayBtn micChk budgetMbps; do
             if ! printf '%s' "$PAGE" | grep -q "$NEEDLE"; then
               echo "::error::smoke linux: page missing $NEEDLE"
               kill $PID 2>/dev/null || true
@@ -157,7 +157,7 @@ jobs:
 
             Есть белый IP? Запусти `--no-tunnel --tls --public-ip ТВОЙ_IP`, пробрось TCP 8443 на ПК. Кент открывает прямую HTTPS-ссылку (самоподписанный сертификат нужно подтвердить).
 
-            Новое: чат с GIF/стикерами (вложения с лимитами), управление громкостью, микрофон с browser noise suppression, временный приватный экран, ограничение исходящего битрейта и viewer/rate limits. Это не замена DDoS-фильтрации у провайдера.
+            Новое: чат с GIF/стикерами (вложения с лимитами), управление громкостью, микрофон с browser noise suppression, временный приватный экран и плашка «Отошёл», ограничение исходящего битрейта и viewer/rate limits. Это не замена DDoS-фильтрации у провайдера.
 
             Флаги, сборка из исходников и подробности — в `screen-share/README.md`.
           files: |

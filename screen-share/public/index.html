@@ -75,6 +75,8 @@
   #viewerChatPanel[hidden]{display:none!important}
   #privacyOverlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:white;font-weight:800;font-size:clamp(22px,5vw,54px);letter-spacing:.08em;background:rgba(10,14,20,.72);backdrop-filter:blur(5px);pointer-events:none;text-shadow:0 3px 20px #000}
   #privacyOverlay.on{display:flex}
+  #awayOverlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:white;font-weight:800;font-size:clamp(26px,6vw,64px);letter-spacing:.08em;background:rgba(10,14,20,.58);pointer-events:none;text-shadow:0 3px 22px #000}
+  #awayOverlay.on{display:flex}
   #hostPrivacyStatus{color:#ff7b72;font-weight:700}
 </style>
 </head>
@@ -130,6 +132,7 @@
     <div id="previewWrap">
       <video id="preview" autoplay muted playsinline hidden></video>
       <div id="privacyOverlay"><span>🔒 СКРЫТНАЯ ИНФА, БРАТИКИ</span></div>
+      <div id="awayOverlay"><span>⏸ ОТОШЁЛ, СКОРО ВЕРНУСЬ</span></div>
       <div id="previewHint">
         <div style="font-size:42px;margin-bottom:10px">🎬</div>
         Нажми <b style="color:var(--txt)">«Начать демонстрацию»</b> и выбери окно или весь экран.<br>
@@ -138,6 +141,7 @@
     </div>
     <aside>
       <button id="startBtn" class="primary">▶ Начать демонстрацию экрана</button>
+      <button id="awayBtn" type="button">⏸ Показать «Отошёл»</button>
       <button id="privacyBtn" type="button" class="danger">🔒 Временно скрыть экран</button>
       <div id="hostPrivacyStatus" hidden>Скрытый режим включён — зрители видят только плашку</div>
 
@@ -560,7 +564,7 @@ if (isHost) {
   const sctx = sample.getContext('2d', { alpha: false, willReadFrequently: true });
   let prevSample = null, sinceKey = 0;
   let captureStream = null, stream = null, running = false, timer = null, encoding = false, recorder = null;
-  let audioContext = null, audioDestination = null, micStream = null, micGainNode = null, micMuted = true, privacyMode = false;
+  let audioContext = null, audioDestination = null, micStream = null, micGainNode = null, micMuted = true, privacyMode = false, awayMode = false;
   let sentFrames = 0, sentBytes = 0, statFrames = 0, stableTicks = 0;
   const pcs = new Map();                                // viewerId -> RTCPeerConnection
 
@@ -651,6 +655,12 @@ if (isHost) {
     $('privacyOverlay').classList.toggle('on', privacyMode);
     $('hostPrivacyStatus').hidden = !privacyMode;
     $('privacyBtn').textContent = privacyMode ? '🔓 Вернуть экран' : '🔒 Временно скрыть экран';
+    prevSample = null; sinceKey = Math.max(sinceKey, 100000);
+  };
+  $('awayBtn').onclick = () => {
+    awayMode = !awayMode;
+    $('awayOverlay').classList.toggle('on', awayMode);
+    $('awayBtn').textContent = awayMode ? '▶ Я вернулся' : '⏸ Показать «Отошёл»';
     prevSample = null; sinceKey = Math.max(sinceKey, 100000);
   };
 
@@ -768,7 +778,15 @@ if (isHost) {
         cctx.fillStyle = '#fff'; cctx.textAlign = 'center'; cctx.textBaseline = 'middle';
         cctx.font = `bold ${Math.max(28, Math.round(canvas.width / 28))}px system-ui`;
         cctx.fillText('🔒 СКРЫТНАЯ ИНФА, БРАТИКИ', canvas.width / 2, canvas.height / 2, canvas.width * 0.9);
-      } else { cctx.filter = 'none'; cctx.drawImage(video, 0, 0, canvas.width, canvas.height); }
+      } else {
+        cctx.filter = 'none'; cctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        if (awayMode) {
+          cctx.fillStyle = 'rgba(7, 12, 20, 0.58)'; cctx.fillRect(0, 0, canvas.width, canvas.height);
+          cctx.fillStyle = '#fff'; cctx.textAlign = 'center'; cctx.textBaseline = 'middle';
+          cctx.font = `bold ${Math.max(30, Math.round(canvas.width / 24))}px system-ui`;
+          cctx.fillText('⏸ ОТОШЁЛ, СКОРО ВЕРНУСЬ', canvas.width / 2, canvas.height / 2, canvas.width * 0.92);
+        }
+      }
       // Жёсткий исходящий бюджет для MJPEG; при достижении потолка пропускаем кадры до следующей секунды.
       const overBudget = sentBytes * 8 >= perViewerBudget;
       if (!overBudget && (frameChanged() || ++sinceKey >= Math.max(30, eff.fps * 2))) {
