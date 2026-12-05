@@ -16,13 +16,13 @@
 
 ## ⬇️ Готовые бинарники (Node не нужен)
 
-**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.2.0)** — прямые ссылки:
+**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.2.1)** — прямые ссылки:
 
-- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.0/screen-tunnel-win-x64.exe)
+- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.1/screen-tunnel-win-x64.exe)
   — запусти файл. SmartScreen может ругнуться на неизвестного издателя: «Подробнее → Выполнить в любом случае». `cloudflared` докачается сам в папку `bin\` рядом с exe.
-- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.0/screen-tunnel-linux-x64)
+- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.1/screen-tunnel-linux-x64)
   — `chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64`
-- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.0/SHA256SUMS.txt) — контрольные суммы
+- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.1/SHA256SUMS.txt) — контрольные суммы
 
 **Архивы прямо в репозитории** (zip по платформам, лимит GitHub 100MB на файл не даёт один общий):
 
@@ -72,6 +72,13 @@ npm run build:win     # dist/screen-tunnel-win-x64.exe
   на небезопасном origin). Для полного прямого доступа всегда нужен `--tls`.
 - **Проверка «белый ли IP»:** если на WAN-интерфейсе роутера адрес из `10.*`, `172.16–31.*`,
   `192.168.*` или `100.64–127.*` — это CGNAT (серый IP), прямой доступ не выйдет, используй туннель.
+
+## Если не работает ни туннель, ни прямой IP
+
+- **Для Cloudflare:** закрой старое окно/ссылку и перезапусти бинарник. Quick Tunnel выдаёт новую случайную ссылку при каждом запуске — нужна текущая ссылка из терминала. После запуска смотри сообщения `☁️ cloudflared:`; ошибки теперь выводятся явно. Если туннель повторно падает, отправь эти строки вместе с версией Windows/Linux.
+- **Для прямого IP:** в роутере задай и внешний, и внутренний порт `8443`, протокол TCP, внутренний адрес ПК `192.168.0.143` (либо актуальный адрес ПК). Запуск должен содержать `--no-tunnel --tls --public-ip ТВОЙ_IP`. Разреши TCP 8443 в системном фаерволе.
+- Проверяй с телефона на мобильном интернете: `https://ТВОЙ_IP:8443/healthz`. Если адрес не открывается снаружи, проблема в NAT/фаерволе/CGNAT, а не в странице. Если `/healthz` открывается, но кадра нет — на ПК открой ссылку хоста с `localhost`, нажми «Начать демонстрацию» и выбери экран.
+- В браузере зрителя самоподписанный сертификат нужно подтвердить вручную. Встроенный просмотрщик некоторых мессенджеров не подходит — открывай ссылку в Chrome/Edge/Firefox.
 
 ## Быстрый старт (из исходников)
 
@@ -147,11 +154,12 @@ WebRTC и MJPEG крутятся параллельно: если WebRTC не с
 node server.js --help
   --port N            порт (default 8787; занят -> следующий свободный)
   --host H            бинд (default 127.0.0.1 с туннелем, 0.0.0.0 без)
-  --no-tunnel         без Cloudflare: только localhost/LAN (для LAN: --host 0.0.0.0)
+  --no-tunnel         без Cloudflare: localhost/LAN; с --tls --public-ip — прямая ссылка из интернета
   --no-open           не открывать браузер хоста сам
   --no-auth           без токена (ссылку может открыть кто угодно)
   --token X           свой токен доступа
   --tunnel-token X    именованный туннель Cloudflare (run --token, нужен аккаунт)
+  --tunnel-protocol P http2 по умолчанию (TCP), либо quic (UDP)
   --public-url U      публичный домен для именованного туннеля
   --bin PATH          путь к cloudflared вручную
 env: PORT, SHARE_TOKEN, CLOUDFLARE_TUNNEL_TOKEN, PUBLIC_URL, CLOUDFLARED_BIN

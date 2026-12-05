@@ -188,6 +188,7 @@ const wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.h
   '/?k=' + encodeURIComponent(token) + '&role=' + (isHost ? 'host' : 'viewer');
 
 let ws = null, wsRetry = 0;
+let setPlaceholder = () => {};   // зритель переопределит ниже
 function connectWS(onOpen) {
   try { ws = new WebSocket(wsUrl); } catch (e) { setTimeout(() => connectWS(onOpen), 1000); return; }
   ws.binaryType = 'arraybuffer';
@@ -214,13 +215,13 @@ if (!isHost) {
   const video = $('remote'), audioEl = $('remoteAudio');
   let frames = 0, bytes = 0, mode = 'MJPEG', webrtcWanted = P.get('webrtc') !== '0';
   let pc = null, pcId = null, rtcDead = false, hostOnline = false, rtcRetries = 0;
-  let userMuted = false, hasFrame = false, frameSeq = 0, drawnSeq = 0;
+  let userMuted = false, hasFrame = false, frameSeq = 0, drawnSeq = 0, everOpened = false, wsOpenedAt = 0, lastFrameAt = 0;
   const mse = { ms: null, sb: null, queue: [], mime: '' };   // MSE-движок звука для MJPEG-режима
 
-  function setPlaceholder(txt) {
+  setPlaceholder = (txt) => {
     if (hasFrame || !video.hidden) return;
     $('placeholderText').textContent = txt;
-  }
+  };
   function drawBitmap(bmp, w, h, seq) {
     if (seq < drawnSeq) { bmp && bmp.close && bmp.close(); return; }
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -231,7 +232,7 @@ if (!isHost) {
     $('resLabel').textContent = w + '×' + h;
   }
   function showFrame(buf) {
-    frames++; bytes += buf.byteLength;
+    frames++; bytes += buf.byteLength; lastFrameAt = Date.now();
     if (mode === 'WEBRTC') return;              // WebRTC-видео показываем как есть, MJPEG не рисуем
     const seq = ++frameSeq;
     const blob = new Blob([buf], { type: 'image/jpeg' });
@@ -312,10 +313,22 @@ if (!isHost) {
   audioEl.addEventListener('playing', () => { if (mode !== 'WEBRTC' && !audioEl.muted) $('soundBtn').hidden = true; });
   video.addEventListener('playing', () => { if (mode === 'WEBRTC' && !video.muted) $('soundBtn').hidden = true; });
 
-  setInterval(() => {  // статистика раз в секунду
+  setInterval(() => {  // статистика раз в секунду + подсказки, где застряло подключение
     $('fpsLabel').textContent = mode === 'WEBRTC' ? 'WebRTC' : frames;
     $('kbpsLabel').textContent = mode === 'WEBRTC' ? 'WebRTC' : Math.round(bytes * 8 / 1024);
     frames = 0; bytes = 0;
+    if (!everOpened) {
+      setPlaceholder('Не могу подключиться к серверу. Ссылка могла устареть (туннель перезапустился — свежая URL в терминале хоста) или на роутере не проброшен порт.');
+    } else if (hostOnline && mode !== 'WEBRTC' && !hasFrame && wsOpenedAt && Date.now() - wsOpenedAt > 5000) {
+      setPlaceholder('Хост в эфире, но кадры не идут. Проверь у хоста: нажата ли кнопка «Начать» и выбран ли источник захвата.');
+    }
+    const stalled = hostOnline && mode !== 'WEBRTC' && lastFrameAt && Date.now() - lastFrameAt > 6000;
+    if (stalled) {
+      $('offlineBadge').textContent = '⚠️ Кадры перестали идти — проверь у хоста захват экрана и интернет';
+      $('offlineBadge').hidden = false;
+    } else if (hostOnline) {
+      $('offlineBadge').hidden = true;
+    }
   }, 1000);
 
   function setMode(m) {
@@ -368,8 +381,10 @@ if (!isHost) {
   }
 
   connectWS(() => {
+    everOpened = true; wsOpenedAt = Date.now();
     sendJson({ type: 'hello', role: 'viewer' });
     wantWebrtc();
+    setPlaceholder('Подключился к серверу. Жду, пока хост начнёт демонстрацию…');
   });
   // переподвешиваем обработчик на актуальный ws при каждом новом сокете (реконнект)
   setInterval(() => {
@@ -451,13 +466,25 @@ if (isHost) {
   let sentFrames = 0, sentBytes = 0, statFrames = 0, stableTicks = 0;
   const pcs = new Map();                                // viewerId -> RTCPeerConnection
 
+  let publicTunnelBase = '';
   function viewerLink() {
     const q = new URLSearchParams();
     if (token) q.set('k', token);
     if ($('webrtcChk').checked) q.set('webrtc', '1'); else q.set('webrtc', '0');
-    return location.origin + '/?' + q.toString();
+    return (publicTunnelBase || location.origin) + '/?' + q.toString();
   }
-  function refreshLink() { $('viewerLink').value = viewerLink(); refreshDirect(); }
+  async function refreshLink() {
+    try {
+      const r = await fetch('/config?k=' + encodeURIComponent(token), { cache: 'no-store' });
+      if (r.ok) {
+        const c = await r.json();
+        if (c.tunnelUrl) publicTunnelBase = c.tunnelUrl.replace(/\/$/, '');
+        if (!directIpEl.value && c.publicIp) directIpEl.value = c.publicIp;
+        if (c.tls && c.tlsPort) directPortEl.value = c.tlsPort;
+      }
+    } catch {}
+    $('viewerLink').value = viewerLink(); refreshDirect();
+  }
   $('webrtcChk').onchange = refreshLink;
   $('copyBtn').onclick = async () => {
     refreshLink();
@@ -467,6 +494,7 @@ if (isHost) {
     setTimeout(() => $('copyBtn').textContent = 'Копировать', 1500);
   };
   refreshLink();
+  setInterval(refreshLink, 5000);  // quick tunnel появляется асинхронно после старта страницы
 
   // ---------- прямая ссылка по белому IP (вводишь сам, запоминается) ----------
   const directIpEl = $('directIp'), directPortEl = $('directPort');

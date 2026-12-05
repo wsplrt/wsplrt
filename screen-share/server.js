@@ -55,6 +55,7 @@ function parseArgs(argv) {
     publicIp: process.env.PUBLIC_IP || null,
     tls: false,
     tlsPort: Number(process.env.TLS_PORT) || 8443,
+    tunnelProtocol: process.env.TUNNEL_PROTOCOL || 'http2',
     bin: process.env.CLOUDFLARED_BIN || null,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -70,6 +71,7 @@ function parseArgs(argv) {
       case '--no-auth': cfg.auth = false; break;
       case '--tls': cfg.tls = true; break;
       case '--tls-port': cfg.tlsPort = Number(next()); break;
+      case '--tunnel-protocol': cfg.tunnelProtocol = next(); break;
       case '--public-ip': cfg.publicIp = next(); break;
       case '--token': cfg.token = next(); break;
       case '--tunnel-token': cfg.tunnelToken = next(); break;
@@ -87,6 +89,7 @@ function parseArgs(argv) {
     --tls                поднять прямой HTTPS на --tls-port (самоподписанный серт)
     --tls-port N         порт прямого HTTPS (default 8443) — пробрось его на роутере
     --public-ip IP       твой белый IP: печатать прямую ссылку + серт с SAN=IP
+    --tunnel-protocol P  http2 (по умолчанию, TCP) или quic (UDP)
     --token X            свой токен доступа (?k=X)
     --tunnel-token X     именованный туннель Cloudflare (run --token)
     --public-url U       публичный URL для именованного туннеля
@@ -180,6 +183,23 @@ function generateSelfSignedCert(hostname, isIp) {
     cert: toPem('CERTIFICATE', certDer),
     key: privateKey.export({ format: 'pem', type: 'pkcs8' }),
   };
+}
+
+// Автоопределение публичного IP (чтобы не вводить руками) + детект серого/CGNAT адреса
+async function detectPublicIp() {
+  const urls = ['https://api.ipify.org', 'https://ifconfig.me/ip', 'https://icanhazip.com'];
+  const tries = urls.map(async (u) => {
+    const r = await fetch(u, { signal: AbortSignal.timeout(4000) });
+    const body = (await r.text()).trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(body)) throw new Error('bad ip');
+    return body;
+  });
+  try { return await Promise.any(tries); } catch { return null; }
+}
+function isPrivateOrCgnat(ip) {
+  const [a, b] = ip.split('.').map(Number);
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) || a === 127 || a === 0;
 }
 
 // ------------------------------------------------------- WebSocket (RFC6455)
@@ -288,6 +308,15 @@ function requestHandler(req, res) {
       tls: !!tlsServer, publicIp: cfg.publicIp,
       uptimeSec: Math.round((Date.now() - stats.startedAt) / 1000),
     }));
+  }
+  if (u.pathname === '/config') {
+    if (!tokenOk(u.searchParams.get('k'))) {
+      res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ error: 'unauthorized' }));
+    }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': 'null' });
+    return res.end(JSON.stringify({ tunnelUrl: tunnelUrl || cfg.publicUrl, publicIp: cfg.publicIp,
+      tls: !!cfg.tls, tlsPort: cfg.tlsPort, httpPort: listenPort }));
   }
   if (u.pathname === '/' || u.pathname === '/index.html') {
     if (!tokenOk(u.searchParams.get('k'))) {
@@ -524,11 +553,19 @@ function printLinks(publicUrl) {
   const host = publicUrl.replace(/\/$/, '') + pathWithToken('host');
   const localHost = localBase() + pathWithToken('host');
   const direct = directBase();
-  const copied = copyToClipboard(viewer) ? ' (уже в буфере обмена)' : '';
+  const directViewer = direct ? direct + pathWithToken('viewer') : null;
+  // Главная ссылка для кента: прямая по IP, если туннель выключен; иначе туннельная
+  const mainViewer = !cfg.tunnel && directViewer ? directViewer : viewer;
+  const copied = copyToClipboard(mainViewer) ? ' (уже в буфере обмена)' : '';
+  const extra = directViewer && cfg.tunnel
+    ? `\n│  ⚡ ПРЯМАЯ по белому IP (быстрее, без Cloudflare):\n│  ${directViewer}`
+    : !cfg.tunnel && !directViewer
+      ? '\n│  ⚠️ Туннель выключен и нет --public-ip: ссылка выше — только для этого ПК/LAN, кенту не подойдёт!'
+      : '';
   console.log(`
 ┌──────────────────────────────────────────────────────────────
-│  👀 КЕНТ ОТКРЫВАЕТ ЭТУ ССЫЛКУ (экран виден ему в браузере):
-│  ${viewer}${copied}${direct ? `\n│  ⚡ ПРЯМАЯ по белому IP (быстрее, без Cloudflare):\n│  ${direct}${pathWithToken('viewer')}` : ''}
+│  👀 ССЫЛКА ДЛЯ КЕНТА (экран + звук):
+│  ${mainViewer}${copied}${extra}
 │
 │  🎬 ТЫ — хост, открой (захват экрана там):
 │  ${localHost}
@@ -555,15 +592,22 @@ async function startTunnel() {
 
 function spawnTunnel(bin) {
   const args = cfg.tunnelToken
-    ? ['tunnel', 'run', '--token', cfg.tunnelToken]
-    : ['tunnel', '--url', `http://127.0.0.1:${listenPort}`, '--no-autoupdate'];
+    ? ['tunnel', 'run', '--token', cfg.tunnelToken, '--protocol', cfg.tunnelProtocol]
+    : ['tunnel', '--url', `http://127.0.0.1:${listenPort}`, '--no-autoupdate', '--edge-ip-version', '4', '--protocol', cfg.tunnelProtocol];
   console.log('🚇 Поднимаю Cloudflare Tunnel…');
   const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   tunnelChild = child;
   let buf = '', found = false;
   const onData = (d) => {
-    buf += d.toString();
+    const text = d.toString();
+    buf += text;
     if (buf.length > 8192) buf = buf.slice(-4096);
+    // Cloudflared diagnostics matter when either the ISP or Cloudflare blocks the tunnel.
+    // Hide the named-tunnel credential if cloudflared happens to echo it.
+    const safeText = cfg.tunnelToken ? text.split(cfg.tunnelToken).join('[REDACTED]') : text;
+    for (const line of safeText.split(/\r?\n/).filter(Boolean)) {
+      if (/\b(err(or)?|fail(ed|ure)?|warn(ing)?|fatal)\b/i.test(line)) console.error(`☁️  cloudflared: ${line}`);
+    }
     if (!found && !cfg.tunnelToken) {
       const m = buf.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
       if (m) {
@@ -579,8 +623,9 @@ function spawnTunnel(bin) {
     if (tunnelChild === child) tunnelChild = null;
     if (shuttingDown) return;
     if (++tunnelAttempts > 6) {
-      console.error('❌ Туннель несколько раз упал — сдаюсь. Работаю по localhost/LAN/прямому IP.');
+      console.error('❌ Туннель несколько раз упал — сдаюсь. Смотри строки «cloudflared» выше.');
       if (!tunnelUrl) printLinks(localBase());
+      console.error('   HTTP/2 уже включён по умолчанию. Если хочешь проверить QUIC вместо него: перезапусти с `--tunnel-protocol quic`; либо используй прямой HTTPS по белому IP.');
       return;
     }
     const wait = Math.min(30000, 1000 * 2 ** tunnelAttempts);
@@ -597,10 +642,19 @@ function listen(port, triesLeft) {
       listen(port + 1, triesLeft - 1);
     } else { console.error(`❌ ${e.message}`); process.exit(1); }
   });
-  server.listen(port, cfg.host, () => {
+  server.listen(port, cfg.host, async () => {
     listenPort = port;
     console.log(`\n🖥️  screen-tunnel · http://${cfg.host}:${port}` +
       `${cfg.auth ? ' · токен выдан' : ' · БЕЗ авторизации'}`);
+    if (cfg.tls && !cfg.publicIp) {
+      const ip = await detectPublicIp();
+      if (ip) { cfg.publicIp = ip; console.log(`🌐 Автоопределил твой публичный IP: ${ip}`); }
+      else console.log('⚠️ Не смог автоопределить публичный IP — введи его в веб-интерфейсе хоста (секция прямого доступа)');
+    }
+    if (cfg.publicIp && isPrivateOrCgnat(cfg.publicIp)) {
+      console.log(`⚠️ ВНИМАНИЕ: ${cfg.publicIp} выглядит как СЕРЫЙ/CGNAT адрес — прямой доступ извне НЕ заработает.`);
+      console.log('   Закажи белый IP у провайдера (часто бесплатно/50р) или используй Cloudflare-туннель без --no-tunnel.');
+    }
     startTlsServer();
     startTunnel();
   });
