@@ -33,6 +33,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Embed index.html into server.js
+        working-directory: screen-share
+        run: node scripts/embed-index.js
       - name: Install pkg
         working-directory: screen-share
         run: npm install --no-save @yao-pkg/pkg@latest
@@ -43,21 +46,55 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           chmod +x screen-share/dist/screen-tunnel-linux-x64
-          ./screen-share/dist/screen-tunnel-linux-x64 --no-tunnel --no-auth --no-open --port 8799 &
+          ./screen-share/dist/screen-tunnel-linux-x64 --no-tunnel --no-auth --no-open --port 8799 > smoke.log 2>&1 &
           PID=$!
-          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8799/healthz && break || sleep 0.5; done
-          curl -sf http://127.0.0.1:8799/ | grep -q soundBtn
-          kill $PID || true
+          OK=0
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8799/healthz > /dev/null 2>&1; then OK=1; break; fi
+            sleep 0.5
+          done
+          echo "--- binary log ---"; cat smoke.log || true
+          if [ "$OK" != "1" ]; then
+            echo "::error::smoke linux: binary not healthy. log: $(head -c 400 smoke.log 2>/dev/null | tr '\n' ' ')"
+            kill $PID 2>/dev/null || true
+            exit 1
+          fi
+          if ! curl -sf http://127.0.0.1:8799/ | grep -q soundBtn; then
+            echo "::error::smoke linux: page does not contain soundBtn"
+            kill $PID 2>/dev/null || true
+            exit 1
+          fi
+          kill $PID 2>/dev/null || true
+          echo "smoke linux OK"
       - name: Smoke test (windows)
         if: runner.os == 'Windows'
-        continue-on-error: true
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "screen-share\dist\screen-tunnel-win-x64.exe" -ArgumentList "--no-tunnel","--no-auth","--no-open","--port","8799" -PassThru -NoNewWindow
-          Start-Sleep -Seconds 3
-          curl.exe -sf http://127.0.0.1:8799/healthz
-          curl.exe -sf http://127.0.0.1:8799/ | Select-String soundBtn
+          $p = Start-Process -FilePath "screen-share\dist\screen-tunnel-win-x64.exe" -ArgumentList "--no-tunnel","--no-auth","--no-open","--port","8799" -RedirectStandardOutput smoke.log -RedirectStandardError smoke.err.log -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            curl.exe -sf http://127.0.0.1:8799/healthz | Out-Null
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Start-Sleep -Milliseconds 500
+          }
+          Write-Output "--- binary stdout ---"
+          Get-Content smoke.log -ErrorAction SilentlyContinue
+          Write-Output "--- binary stderr ---"
+          Get-Content smoke.err.log -ErrorAction SilentlyContinue
+          if (-not $ok) {
+            $head = (Get-Content smoke.log -Raw -ErrorAction SilentlyContinue)
+            Write-Output "::error::smoke windows: binary not healthy. log: $head"
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            exit 1
+          }
+          curl.exe -sf http://127.0.0.1:8799/ | Select-String soundBtn | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::smoke windows: page does not contain soundBtn"
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            exit 1
+          }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Write-Output "smoke windows OK"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.out }}

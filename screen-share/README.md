@@ -16,13 +16,13 @@
 
 ## ⬇️ Готовые бинарники (Node не нужен)
 
-**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.1.0)** — прямые ссылки:
+**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.1.1)** — прямые ссылки:
 
-- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.0/screen-tunnel-win-x64.exe)
+- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.1/screen-tunnel-win-x64.exe)
   — запусти файл. SmartScreen может ругнуться на неизвестного издателя: «Подробнее → Выполнить в любом случае». `cloudflared` докачается сам в папку `bin\` рядом с exe.
-- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.0/screen-tunnel-linux-x64)
+- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.1/screen-tunnel-linux-x64)
   — `chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64`
-- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.0/SHA256SUMS.txt) — контрольные суммы
+- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.1/SHA256SUMS.txt) — контрольные суммы
 
 Бинарники собирает GitHub Actions из тега `screen-tunnel-v*` (см. `.github/workflows/screen-tunnel-release.yml`), в репозитории их нет — только в релизе.
 
@@ -143,6 +143,7 @@ screen-share/
 ├── server.js          # HTTP+WS сервер, авто-скачивание/запуск cloudflared, раздача кадров и звука
 ├── public/index.html  # одна страница: роль хоста или зрителя по ?role=host
 ├── run.sh / run.bat   # лаунчеры в один клик (режим без бинарника)
+├── scripts/embed-index.js  # встраивает страницу в server.js перед pkg-сборкой
 └── bin/               # cloudflared (качается сам, в git не коммитится)
 .github/workflows/screen-tunnel-release.yml   # сборка win/linux бинарников + релиз по тегу
 ```

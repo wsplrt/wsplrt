@@ -25,7 +25,12 @@ const ROOT = __dirname;
 // cloudflared кладём рядом с исполняемым файлом.
 const WRITABLE_ROOT = process.pkg ? path.dirname(process.execPath) : ROOT;
 const BIN_DIR = path.join(WRITABLE_ROOT, 'bin');
-const INDEX_HTML = fs.readFileSync(path.join(ROOT, 'public', 'index.html'));
+// Страницу встраиваем в бинарник при сборке (scripts/embed-index.js) — pkg-снапшот ассетов капризен.
+// В dev-режиме (плейсхолдер не заменён) просто читаем файл рядом.
+const EMBEDDED_INDEX_B64 = '__SCREEN_TUNNEL_INDEX_B64__';
+const INDEX_HTML = EMBEDDED_INDEX_B64.length > 100 && !EMBEDDED_INDEX_B64.startsWith('__SCREEN')
+  ? Buffer.from(EMBEDDED_INDEX_B64, 'base64')
+  : fs.readFileSync(path.join(ROOT, 'public', 'index.html'));
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_PAYLOAD = 4 * 1024 * 1024;      // один кадр MJPEG весит << 1 МБ
 const VIEWER_HIGH_WATER = 1 << 20;        // дропаем кадры медленным зрителям
