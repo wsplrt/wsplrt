@@ -16,13 +16,13 @@
 
 ## ⬇️ Готовые бинарники (Node не нужен)
 
-**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.2.1)** — прямые ссылки:
+**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.3.0)** — прямые ссылки:
 
-- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.1/screen-tunnel-win-x64.exe)
+- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.0/screen-tunnel-win-x64.exe)
   — запусти файл. SmartScreen может ругнуться на неизвестного издателя: «Подробнее → Выполнить в любом случае». `cloudflared` докачается сам в папку `bin\` рядом с exe.
-- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.1/screen-tunnel-linux-x64)
+- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.0/screen-tunnel-linux-x64)
   — `chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64`
-- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.1/SHA256SUMS.txt) — контрольные суммы
+- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.3.0/SHA256SUMS.txt) — контрольные суммы
 
 **Архивы прямо в репозитории** (zip по платформам, лимит GitHub 100MB на файл не даёт один общий):
 
@@ -72,6 +72,20 @@ npm run build:win     # dist/screen-tunnel-win-x64.exe
   на небезопасном origin). Для полного прямого доступа всегда нужен `--tls`.
 - **Проверка «белый ли IP»:** если на WAN-интерфейсе роутера адрес из `10.*`, `172.16–31.*`,
   `192.168.*` или `100.64–127.*` — это CGNAT (серый IP), прямой доступ не выйдет, используй туннель.
+
+## 🎙️ Микрофон, громкость, чат и приватный режим
+
+- Хост может добавить микрофон поверх системного/вкладочного звука, выключать его кнопкой и регулировать усиление. Есть браузерные `noiseSuppression`, `echoCancellation`, `autoGainControl`; эффект зависит от микрофона/браузера.
+- Зритель регулирует громкость ползунком и может быстро заглушить звук.
+- Чат общий для хоста и зрителей: текст, эмодзи и картинки/GIF/WebP как файл до 512 КБ; вложение ограничено одним за 10 секунд, текст — 6 сообщений за 10 секунд на подключение. История хранится только пока страница открыта.
+- «🔒 Временно скрыть экран» заменяет передаваемый кадр размытым фоном и надписью «СКРЫТНАЯ ИНФА, БРАТИКИ». Скрытый композит используется и для WebRTC, и для MJPEG; исходная дорожка экрана не отправляется зрителю в этом режиме.
+
+## 📶 Лимиты канала и защита прямого режима
+
+- Ползунок «Лимит исходящего видео» ограничивает MJPEG и общий потолок WebRTC (по умолчанию 4 Мбит/с, максимум 8; WebRTC делит потолок между зрителями). MJPEG дополнительно делит лимит на число зрителей. До 3 зрителей одновременно по умолчанию; настройка через `MAX_VIEWERS` (1–12).
+- Сервер ограничивает частоту HTTP/WS-подключений и сообщений чата, размер вложений и число одновременных сокетов. Это защита от простого спама/переполнения, **не защита от объёмной DDoS-атаки**.
+- Нельзя гарантировать абсолютно ровный битрейт: при перегрузке сети браузер/WebRTC/роутер неизбежно теряют скорость или кадры. Потолок помогает не забить канал и уменьшить колебания; ставь его ниже реальной upload-скорости.
+- Прямой режим раскрывает зрителю адрес сервера и оставляет порт доступным из интернета. Не включай `--no-auth`, не публикуй ссылку/токен, оставь открытым только нужный TCP-порт. Для реальной защиты от DDoS используй фильтрацию у провайдера/хостинга или Cloudflare Tunnel; приложение не может остановить трафик, который уже забил канал до твоего роутера.
 
 ## Если не работает ни туннель, ни прямой IP
 
@@ -160,6 +174,7 @@ node server.js --help
   --token X           свой токен доступа
   --tunnel-token X    именованный туннель Cloudflare (run --token, нужен аккаунт)
   --tunnel-protocol P http2 по умолчанию (TCP), либо quic (UDP)
+  MAX_VIEWERS=3       лимит одновременных зрителей (1–12)
   --public-url U      публичный домен для именованного туннеля
   --bin PATH          путь к cloudflared вручную
 env: PORT, SHARE_TOKEN, CLOUDFLARE_TUNNEL_TOKEN, PUBLIC_URL, CLOUDFLARED_BIN

@@ -59,6 +59,23 @@
   .hint b{color:var(--txt)}
   #startBtn{width:100%;padding:13px;font-size:15px}
   kbd{font-family:var(--mono);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .volumeCtl{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px;background:rgba(22,27,34,.9);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+  input[type=range]{accent-color:var(--acc);width:100px}
+  .chatPanel{background:var(--bg);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:250px;max-height:360px;overflow:hidden}
+  .chatHead{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;border-bottom:1px solid var(--line);font-weight:600}
+  .chatMessages{padding:8px;display:flex;flex-direction:column;gap:8px;overflow:auto;flex:1;min-height:100px;font-size:13px}
+  .chatMsg{padding:7px 9px;border-radius:8px;background:var(--panel);overflow-wrap:anywhere}
+  .chatMsg .meta{font-size:10px;color:var(--mut);margin-bottom:3px}
+  .chatMsg img{display:block;max-width:min(100%,280px);max-height:180px;object-fit:contain;border-radius:6px;margin-top:5px}
+  .chatForm{padding:8px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px}
+  .chatForm textarea{resize:vertical;min-height:38px;max-height:90px;font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:7px}
+  .chatTools{grid-column:1/-1;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .chatTools button{padding:4px 8px;font-size:12px}
+  #viewerChatPanel{position:fixed;right:12px;bottom:60px;width:min(360px,calc(100vw - 24px));height:340px;z-index:7;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+  #viewerChatPanel[hidden]{display:none!important}
+  #privacyOverlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:white;font-weight:800;font-size:clamp(22px,5vw,54px);letter-spacing:.08em;background:rgba(10,14,20,.72);backdrop-filter:blur(5px);pointer-events:none;text-shadow:0 3px 20px #000}
+  #privacyOverlay.on{display:flex}
+  #hostPrivacyStatus{color:#ff7b72;font-weight:700}
 </style>
 </head>
 <body>
@@ -87,9 +104,20 @@
   <audio id="remoteAudio" autoplay></audio>
   <div id="viewerBar">
     <button id="muteBtn" title="Звук вкл/выкл">🔊</button>
+    <label class="volumeCtl">Громкость <input id="viewerVolume" type="range" min="0" max="1" step="0.01" value="0.8"><span id="volumePct">80%</span></label>
+    <button id="chatToggle" title="Открыть чат">💬 Чат</button>
     <button id="fsBtn" title="Во весь экран (или двойной клик по видео)">⛶ Во весь экран</button>
     <button id="rtcRetryBtn" title="Попробовать WebRTC ещё раз" hidden>↻ WebRTC</button>
   </div>
+  <section class="chatPanel" id="viewerChatPanel" hidden>
+    <div class="chatHead"><span>💬 Чат трансляции</span><button id="viewerChatClose">×</button></div>
+    <div class="chatMessages" id="viewerChatMessages"></div>
+    <form class="chatForm" id="viewerChatForm">
+      <textarea id="viewerChatText" maxlength="500" placeholder="Напиши сообщение…"></textarea>
+      <button class="primary" type="submit">➤</button>
+      <div class="chatTools"><button type="button" data-emoji="😀">😀</button><button type="button" data-emoji="🔥">🔥</button><button type="button" data-emoji="❤️">❤️</button><button type="button" id="viewerGifPick">GIF / стикер</button><input type="file" id="viewerGifFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden></div>
+    </form>
+  </section>
 </div>
 
 <!-- ======================= ХОСТ ======================= -->
@@ -101,6 +129,7 @@
   <main>
     <div id="previewWrap">
       <video id="preview" autoplay muted playsinline hidden></video>
+      <div id="privacyOverlay"><span>🔒 СКРЫТНАЯ ИНФА, БРАТИКИ</span></div>
       <div id="previewHint">
         <div style="font-size:42px;margin-bottom:10px">🎬</div>
         Нажми <b style="color:var(--txt)">«Начать демонстрацию»</b> и выбери окно или весь экран.<br>
@@ -109,6 +138,8 @@
     </div>
     <aside>
       <button id="startBtn" class="primary">▶ Начать демонстрацию экрана</button>
+      <button id="privacyBtn" type="button" class="danger">🔒 Временно скрыть экран</button>
+      <div id="hostPrivacyStatus" hidden>Скрытый режим включён — зрители видят только плашку</div>
 
       <div>
         <h2>Ссылка для кента (через Cloudflare)</h2>
@@ -143,13 +174,21 @@
             <option value="eco">Эконом · 960px · 10fps</option>
             <option value="balance">Баланс · 1280px · 15fps</option>
             <option value="max" selected>Макс · 1920px · 30fps</option>
-            <option value="ultra">Ультра · до 2560px · 60fps (нужен широкий канал)</option>
+            <option value="ultra">Ультра · до 2560px · 60fps</option>
           </select>
         </div>
+        <label style="margin-top:10px">Лимит исходящего видео · <b id="budgetLabel">4 Мбит/с</b>
+          <input id="budgetMbps" type="range" min="1" max="8" step="0.5" value="4"></label>
+        <p class="hint">Жёсткий ориентир для MJPEG и общий потолок WebRTC (делится между зрителями). При слабом интернете поставь 2–3 Мбит/с. Если канал перегружен, нельзя гарантировать постоянный битрейт без потерь.</p>
         <label style="margin-top:10px"><input type="checkbox" id="webrtcChk" checked>
           <span>WebRTC — максимальная производительность (30–60fps, &lt;200мс; если NAT не пропустит — сам упадёт в MJPEG)</span></label>
         <label style="margin-top:8px"><input type="checkbox" id="audioChk" checked>
-          <span>Звук с экрана — слышно и в WebRTC, и в MJPEG-режиме. В пикере выбери «весь экран» или вкладку и включи шаринг звука</span></label>
+          <span>Звук системы/вкладки — включи «поделиться звуком» в пикере захвата</span></label>
+        <label style="margin-top:8px"><input type="checkbox" id="micChk">
+          <span>Добавить микрофон в трансляцию (браузер спросит разрешение)</span></label>
+        <label style="margin-top:8px"><input type="checkbox" id="noiseChk" checked>
+          <span>Шумоподавление + эхоподавление + автоуровень для микрофона</span></label>
+        <div class="row" style="margin-top:8px"><button id="micMuteBtn" type="button">🎙️ Микрофон: выкл</button><label style="flex:1">Уровень <input id="micGain" type="range" min="0" max="2" step="0.05" value="1"></label></div>
       </div>
 
       <div>
@@ -169,6 +208,18 @@
       по мини-копии кадра), качество и fps сами подстраиваются под скорость канала и тормозных зрителей.
       Зритель с плохим инетом дропает кадры сам — общий стрим не лагает. По белому IP медиа идёт напрямую
       (WebRTC по UDP / MJPEG по TCP), без релея Cloudflare — это главный прирост скорости.</p>
+      <div>
+        <h2>Чат с кентом</h2>
+        <section class="chatPanel" style="margin-top:8px">
+          <div class="chatMessages" id="hostChatMessages"></div>
+          <form class="chatForm" id="hostChatForm">
+            <textarea id="hostChatText" maxlength="500" placeholder="Напиши зрителю…"></textarea>
+            <button class="primary" type="submit">➤</button>
+            <div class="chatTools"><button type="button" data-emoji="😀">😀</button><button type="button" data-emoji="🔥">🔥</button><button type="button" data-emoji="❤️">❤️</button><button type="button" id="hostGifPick">GIF / стикер</button><input type="file" id="hostGifFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden></div>
+          </form>
+        </section>
+        <p class="hint" style="margin-top:5px">GIF/картинки до 512 КБ (не чаще 1 за 10 секунд), 6 сообщений за 10 секунд — чтобы чат не забил исходящий канал.</p>
+      </div>
       <p class="hint">⌨️ Остановить — кнопка выше или <kbd>Ctrl</kbd>+<kbd>C</kbd> в терминале сервера.</p>
     </aside>
   </main>
@@ -208,6 +259,42 @@ function pingLoop() {  // RTT до сервера — для индикации 
   if (ws && ws.readyState === 1) setTimeout(pingLoop, 4000);
 }
 
+function setupChat(prefix, openBtn, closeBtn) {
+  const panel = $(prefix + 'ChatPanel'), messages = $(prefix + 'ChatMessages');
+  const form = $(prefix + 'ChatForm'), field = $(prefix + 'ChatText');
+  const picker = $(prefix + 'GifPick'), file = $(prefix + 'GifFile');
+  const addMessage = (msg) => {
+    const item = document.createElement('div'); item.className = 'chatMsg';
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = `${msg.role === 'system' ? 'Система' : msg.role === 'host' ? 'Хост' : 'Зритель'} · ${new Date(msg.at || Date.now()).toLocaleTimeString()}`;
+    item.append(meta);
+    if (msg.text) { const text = document.createElement('div'); text.textContent = msg.text; item.append(text); }
+    if (msg.media) { const img = document.createElement('img'); img.src = msg.media; img.alt = 'GIF/стикер'; img.loading = 'lazy'; item.append(img); }
+    messages.append(item); messages.scrollTop = messages.scrollHeight;
+  };
+  form.addEventListener('submit', (e) => {
+    e.preventDefault(); const text = field.value.trim();
+    if (text) { sendJson({ type: 'chat', text }); field.value = ''; }
+  });
+  picker.onclick = () => file.click();
+  file.addEventListener('change', () => {
+    const f = file.files && file.files[0]; file.value = '';
+    if (!f) return;
+    if (!/^image\/(gif|png|jpeg|webp)$/.test(f.type) || f.size > 512 * 1024) {
+      addMessage({ role: 'system', text: 'Файл не отправлен: выбери GIF/PNG/JPEG/WebP размером до 512 КБ.' }); return;
+    }
+    const r = new FileReader();
+    r.onload = () => sendJson({ type: 'chat', text: '', media: r.result });
+    r.readAsDataURL(f);
+  });
+  document.querySelectorAll(`#${prefix}ChatForm [data-emoji]`).forEach((b) => {
+    b.onclick = () => { field.value += b.dataset.emoji; field.focus(); };
+  });
+  if (openBtn) openBtn.onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) field.focus(); };
+  if (closeBtn) closeBtn.onclick = () => { panel.hidden = true; };
+  return { addMessage };
+}
+
 /* ============================================================ ЗРИТЕЛЬ */
 if (!isHost) {
   $('viewerView').hidden = false;
@@ -217,6 +304,12 @@ if (!isHost) {
   let pc = null, pcId = null, rtcDead = false, hostOnline = false, rtcRetries = 0;
   let userMuted = false, hasFrame = false, frameSeq = 0, drawnSeq = 0, everOpened = false, wsOpenedAt = 0, lastFrameAt = 0;
   const mse = { ms: null, sb: null, queue: [], mime: '' };   // MSE-движок звука для MJPEG-режима
+  const chat = setupChat('viewer', $('chatToggle'), $('viewerChatClose'));
+  $('viewerVolume').oninput = (e) => {
+    const v = Number(e.target.value); audioEl.volume = v; video.volume = v;
+    $('volumePct').textContent = Math.round(v * 100) + '%';
+  };
+  audioEl.volume = video.volume = 0.8;
 
   setPlaceholder = (txt) => {
     if (hasFrame || !video.hidden) return;
@@ -416,6 +509,10 @@ if (!isHost) {
         resetAudio();
       } else if (msg.type === 'viewer-count') {
         $('viewersLabel').textContent = msg.n;
+      } else if (msg.type === 'chat') {
+        chat.addMessage(msg);
+      } else if (msg.type === 'chat-error') {
+        chat.addMessage({ role: 'system', text: msg.text });
       } else if (msg.type === 'offer' || msg.type === 'ice') {
         handleSignal(msg);
       } else if (msg.type === 'webrtc-off') {
@@ -449,10 +546,10 @@ if (isHost) {
   $('hostView').hidden = false;
   // br = битрейт WebRTC, wbrFps = его кадровый потолок; fps/q — MJPEG-цели (AIMD подстроит)
   const PRESETS = {
-    eco:     { w: 960,  fps: 10, q: 0.60, br: 1_500_000,  wbrFps: 15 },
-    balance: { w: 1280, fps: 15, q: 0.72, br: 4_000_000,  wbrFps: 30 },
-    max:     { w: 1920, fps: 30, q: 0.82, br: 8_000_000,  wbrFps: 30 },
-    ultra:   { w: 2560, fps: 60, q: 0.87, br: 16_000_000, wbrFps: 60 },
+    eco:     { w: 960,  fps: 10, q: 0.60, br: 1_000_000, wbrFps: 15 },
+    balance: { w: 1280, fps: 15, q: 0.72, br: 2_000_000, wbrFps: 30 },
+    max:     { w: 1920, fps: 30, q: 0.82, br: 4_000_000, wbrFps: 30 },
+    ultra:   { w: 2560, fps: 60, q: 0.87, br: 6_000_000, wbrFps: 60 },
   };
   const settings = { ...PRESETS.max };
   let eff = { fps: settings.fps, q: settings.q };       // адаптивные (AIMD)
@@ -462,7 +559,8 @@ if (isHost) {
   const sample = document.createElement('canvas'); sample.width = 32; sample.height = 18;
   const sctx = sample.getContext('2d', { alpha: false, willReadFrequently: true });
   let prevSample = null, sinceKey = 0;
-  let stream = null, running = false, timer = null, encoding = false, recorder = null;
+  let captureStream = null, stream = null, running = false, timer = null, encoding = false, recorder = null;
+  let audioContext = null, audioDestination = null, micStream = null, micGainNode = null, micMuted = true, privacyMode = false;
   let sentFrames = 0, sentBytes = 0, statFrames = 0, stableTicks = 0;
   const pcs = new Map();                                // viewerId -> RTCPeerConnection
 
@@ -534,9 +632,29 @@ if (isHost) {
   $('preset').onchange = (e) => {
     Object.assign(settings, PRESETS[e.target.value]);
     eff = { fps: settings.fps, q: settings.q }; stableTicks = 0;
-    for (const pc of pcs.values()) applySenderParams(pc);   // битрейт WebRTC — сразу на лету
+    for (const pc of pcs.values()) applySenderParams(pc);
+  };
+  const budgetInput = $('budgetMbps');
+  const budgetBps = () => Number(budgetInput.value) * 1_000_000;
+  budgetInput.oninput = () => {
+    $('budgetLabel').textContent = budgetInput.value + ' Мбит/с';
+    for (const pc of pcs.values()) applySenderParams(pc);
+  };
+  $('micGain').oninput = () => { if (micGainNode) micGainNode.gain.value = Number($('micGain').value) * (micMuted ? 0 : 1); };
+  $('micMuteBtn').onclick = () => {
+    if (!micGainNode) { $('micChk').checked = true; $('stAudio').textContent = 'Микрофон включится после старта трансляции'; return; }
+    micMuted = !micMuted; micGainNode.gain.value = Number($('micGain').value) * (micMuted ? 0 : 1);
+    $('micMuteBtn').textContent = micMuted ? '🎙️ Микрофон: выкл' : '🎙️ Микрофон: вкл';
+  };
+  $('privacyBtn').onclick = () => {
+    privacyMode = !privacyMode;
+    $('privacyOverlay').classList.toggle('on', privacyMode);
+    $('hostPrivacyStatus').hidden = !privacyMode;
+    $('privacyBtn').textContent = privacyMode ? '🔓 Вернуть экран' : '🔒 Временно скрыть экран';
+    prevSample = null; sinceKey = Math.max(sinceKey, 100000);
   };
 
+  const hostChat = setupChat('host', null, null);
   setInterval(() => {
     $('stFps').textContent = running ? statFrames : '—';
     $('stKbps').textContent = running ? Math.round(sentBytes * 8 / 1024) : '—';
@@ -563,7 +681,8 @@ if (isHost) {
       if (!vs) return;
       const params = vs.getParameters();
       if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-      params.encodings[0].maxBitrate = settings.br;
+      const connected = Math.max(1, Number($('stViewers').textContent) || 1);
+      params.encodings[0].maxBitrate = Math.max(300_000, Math.min(settings.br, budgetBps() / connected));
       params.encodings[0].maxFramerate = settings.wbrFps;
       params.degradationPreference = settings.wbrFps >= 60 ? 'maintain-framerate' : 'maintain-resolution';
       await vs.setParameters(params);
@@ -609,7 +728,7 @@ if (isHost) {
 
   // ---------- MJPEG-цикл: грязный кадр? -> кодируем -> в WS ----------
   function frameChanged() {
-    sctx.drawImage(video, 0, 0, 32, 18);
+    sctx.drawImage(canvas, 0, 0, 32, 18);
     const data = sctx.getImageData(0, 0, 32, 18).data;
     if (!prevSample) { prevSample = Uint8Array.from(data); return true; }
     let diff = 0;
@@ -633,17 +752,38 @@ if (isHost) {
     if (!running) return;
     const t0 = performance.now();
     adapt();
-    if (video.readyState >= 2 && ws && ws.readyState === 1 && !encoding && ws.bufferedAmount < 1024 * 1024) {
-      if (frameChanged() || ++sinceKey >= Math.max(30, eff.fps * 2)) {
+    if (video.readyState >= 2 && stream && ws && ws.readyState === 1 && !encoding && ws.bufferedAmount < 1024 * 1024) {
+      const viewerFactor = Math.max(1, Number($('stViewers').textContent) || 1);
+      const perViewerBudget = budgetBps() / viewerFactor;
+      // При низком канальном лимите постепенно уменьшаем размер кадра, а не забиваем uplink.
+      const budgetWidth = Math.max(640, Math.round(2560 * Math.sqrt(Math.min(1, perViewerBudget / 6_000_000))));
+      const targetWidth = Math.min(settings.w, budgetWidth);
+      const scale = Math.min(1, targetWidth / (video.videoWidth || targetWidth));
+      const w = Math.max(2, Math.round(video.videoWidth * scale) & ~1);
+      const h = Math.max(2, Math.round(video.videoHeight * scale) & ~1);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; prevSample = null; }
+      if (privacyMode) {
+        cctx.filter = 'blur(28px)'; cctx.drawImage(video, -18, -18, canvas.width + 36, canvas.height + 36); cctx.filter = 'none';
+        cctx.fillStyle = 'rgba(7, 12, 20, 0.74)'; cctx.fillRect(0, 0, canvas.width, canvas.height);
+        cctx.fillStyle = '#fff'; cctx.textAlign = 'center'; cctx.textBaseline = 'middle';
+        cctx.font = `bold ${Math.max(28, Math.round(canvas.width / 28))}px system-ui`;
+        cctx.fillText('🔒 СКРЫТНАЯ ИНФА, БРАТИКИ', canvas.width / 2, canvas.height / 2, canvas.width * 0.9);
+      } else { cctx.filter = 'none'; cctx.drawImage(video, 0, 0, canvas.width, canvas.height); }
+      // Жёсткий исходящий бюджет для MJPEG; при достижении потолка пропускаем кадры до следующей секунды.
+      const overBudget = sentBytes * 8 >= perViewerBudget;
+      if (!overBudget && (frameChanged() || ++sinceKey >= Math.max(30, eff.fps * 2))) {
         sinceKey = 0;
-        const scale = Math.min(1, settings.w / (video.videoWidth || settings.w));
-        canvas.width = Math.max(2, Math.round(video.videoWidth * scale) & ~1);
-        canvas.height = Math.max(2, Math.round(video.videoHeight * scale) & ~1);
-        cctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         encoding = true;   // один encode за раз — кадры не перемешиваются
         canvas.toBlob((blob) => {
           encoding = false;
           if (!blob || !running || !ws || ws.readyState !== 1) return;
+          const allowance = Math.max(0, perViewerBudget / 8 - sentBytes);
+          if (blob.size + 1 > allowance) {
+            // Один oversized JPEG не отправляем: чуть понижаем качество и повторим на следующем цикле.
+            eff.q = Math.max(0.35, eff.q - 0.06);
+            stableTicks = 0;
+            return;
+          }
           blob.arrayBuffer().then((ab) => {
             if (ws.readyState !== 1) return;
             const out = new Uint8Array(ab.byteLength + 1);
@@ -652,7 +792,7 @@ if (isHost) {
             sentFrames++; sentBytes += out.byteLength; statFrames++;
             $('stSent').textContent = sentFrames + ' кадров';
             $('stRes').textContent = canvas.width + '×' + canvas.height +
-              ' · q=' + eff.q.toFixed(2) + ' · цель ' + Math.round(eff.fps) + 'fps';
+              ' · q=' + eff.q.toFixed(2) + ' · цель ' + Math.round(eff.fps) + 'fps · лимит/зритель ' + (budgetBps() / Math.max(1, Number($('stViewers').textContent) || 1) / 1e6).toFixed(1) + 'Mbps';
           });
         }, 'image/jpeg', eff.q);
       }
@@ -669,18 +809,18 @@ if (isHost) {
     return (window.MediaRecorder && list.find((m) => MediaRecorder.isTypeSupported(m))) || '';
   }
   function startAudioTrack() {
-    const at = stream.getAudioTracks()[0];
+    const at = stream && stream.getAudioTracks()[0];
     if (!at) {
-      $('stAudio').textContent = 'нет дорожки: в пикере выбери экран/вкладку и включи звук';
+      $('stAudio').textContent = 'нет аудиодорожки: включи звук экрана или микрофон';
       return;
     }
     if (!window.MediaRecorder) { $('stAudio').textContent = 'браузер не умеет MediaRecorder'; return; }
     recorder = new MediaRecorder(new MediaStream([at]), {
       mimeType: pickAudioMime() || undefined,
-      audioBitsPerSecond: 128000,
+      audioBitsPerSecond: 96000,
     });
     recorder.ondataavailable = (e) => {
-      if (!e.data.size || !running || !ws || ws.readyState !== 1) return;
+      if (!e.data.size || !running || !ws || ws.readyState !== 1 || ws.bufferedAmount > 256 * 1024) return;
       e.data.arrayBuffer().then((ab) => {
         if (!running || !ws || ws.readyState !== 1) return;
         const out = new Uint8Array(ab.byteLength + 1);
@@ -689,33 +829,82 @@ if (isHost) {
       });
     };
     recorder.onerror = () => { $('stAudio').textContent = 'ошибка записи звука'; };
-    recorder.start(250);   // чанк каждые 250мс — низкая задержка при живом потоке
+    recorder.start(400);   // 400мс аудио-чанки — меньше служебного трафика
     const mime = recorder.mimeType || pickAudioMime();
     sendJson({ type: 'audio-init', mime });
-    $('stAudio').textContent = 'в эфире · ' + mime.replace('audio/', '');
+    $('stAudio').textContent = 'экран/микрофон в эфире · ' + mime.replace('audio/', '');
+  }
+
+  async function setupAudioGraph() {
+    const screenTracks = captureStream.getAudioTracks();
+    let micTracks = [];
+    if ($('micChk').checked) {
+      try {
+        const ns = $('noiseChk').checked;
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: {
+            noiseSuppression: ns, echoCancellation: ns, autoGainControl: ns,
+          } });
+        } catch (firstError) {
+          // Старые браузеры могут не принять полный набор constraint-параметров.
+          if (firstError.name === 'NotAllowedError' || firstError.name === 'PermissionDeniedError') throw firstError;
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        micTracks = micStream.getAudioTracks(); micMuted = false;
+        $('micMuteBtn').textContent = '🎙️ Микрофон: вкл';
+      } catch (e) {
+        $('stAudio').textContent = 'Микрофон не разрешён — идёт только звук экрана';
+        $('micChk').checked = false;
+      }
+    }
+    if (!screenTracks.length && !micTracks.length) return;
+    try {
+      audioContext = audioContext || new AudioContext(); audioDestination = audioContext.createMediaStreamDestination();
+      for (const track of screenTracks) {
+        const source = audioContext.createMediaStreamSource(new MediaStream([track]));
+        const gain = audioContext.createGain(); gain.gain.value = 1;
+        source.connect(gain); gain.connect(audioDestination);
+      }
+      for (const track of micTracks) {
+        const source = audioContext.createMediaStreamSource(new MediaStream([track]));
+        micGainNode = audioContext.createGain();
+        micGainNode.gain.value = Number($('micGain').value);
+        source.connect(micGainNode); micGainNode.connect(audioDestination);
+      }
+      await audioContext.resume();
+      const mixed = audioDestination.stream.getAudioTracks()[0];
+      if (mixed) stream.addTrack(mixed);
+    } catch (e) { console.warn('Audio mix unavailable', e); }
   }
 
   async function start() {
+    // Создаём AudioContext прямо по клику, пока браузерная user-activation активна.
+    try { audioContext = new AudioContext(); await audioContext.resume(); } catch {}
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({
+      captureStream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 60 }, resizeMode: 'content' },
         audio: $('audioChk').checked,
       });
     } catch (e) {
+      if (audioContext) { audioContext.close().catch(() => {}); audioContext = null; }
       $('stState').textContent = 'захват отменён / запрещён';
       return;
     }
-    try { stream.getVideoTracks()[0].contentHint = 'detail'; } catch {}  // текст резче, чем motion
-    video.srcObject = stream; video.hidden = false; $('previewHint').hidden = true;
-    stream.getVideoTracks()[0].addEventListener('ended', stop);
+    try { captureStream.getVideoTracks()[0].contentHint = 'detail'; } catch {}
+    video.srcObject = captureStream; video.hidden = false; $('previewHint').hidden = true;
+    video.style.filter = privacyMode ? 'blur(24px)' : 'none';
+    captureStream.getVideoTracks()[0].addEventListener('ended', stop);
+    // Наружу отдаём только композит с canvas — оригинальная картинка не уйдёт в WebRTC при скрытом режиме.
+    stream = canvas.captureStream(60);
     running = true; prevSample = null; sinceKey = 0;
+    await setupAudioGraph();
     eff = { fps: settings.fps, q: settings.q };
     $('startBtn').textContent = '⏹ Остановить демонстрацию';
     $('startBtn').classList.remove('primary'); $('startBtn').classList.add('danger');
-    $('stState').textContent = 'в эфире (MJPEG' + ($('webrtcChk').checked ? ' + WebRTC' : '') + ')';
+    $('stState').textContent = 'в эфире (лимит ' + budgetInput.value + ' Мбит/с)';
     sendJson({ type: 'hello', role: 'host' });
-    if ($('audioChk').checked) startAudioTrack();
-    else $('stAudio').textContent = 'выключен галочкой выше';
+    if (stream.getAudioTracks().length) startAudioTrack();
+    else $('stAudio').textContent = 'нет дорожки — включи системный звук или микрофон';
     pump();
   }
   function stop() {
@@ -725,7 +914,11 @@ if (isHost) {
     sendJson({ type: 'audio-off' });
     $('stAudio').textContent = '—';
     if (stream) stream.getTracks().forEach((t) => t.stop());
-    stream = null;
+    if (captureStream) captureStream.getTracks().forEach((t) => t.stop());
+    if (micStream) micStream.getTracks().forEach((t) => t.stop());
+    if (audioContext) { audioContext.close().catch(() => {}); audioContext = null; }
+    captureStream = null; micStream = null; audioDestination = null; micGainNode = null; stream = null;
+    $('micMuteBtn').textContent = '🎙️ Микрофон: выкл';
     for (const id of [...pcs.keys()]) closePc(id);
     video.srcObject = null; video.hidden = true; $('previewHint').hidden = false;
     $('startBtn').textContent = '▶ Начать демонстрацию экрана';
@@ -741,7 +934,11 @@ if (isHost) {
     ws.addEventListener('message', (ev) => {
       if (ev.data instanceof ArrayBuffer) return;
       let msg; try { msg = JSON.parse(ev.data); } catch { return; }
-      if (msg.type === 'viewer-count') $('stViewers').textContent = msg.n;
+      if (msg.type === 'viewer-count') {
+        $('stViewers').textContent = msg.n;
+        for (const pc of pcs.values()) applySenderParams(pc);
+      } else if (msg.type === 'chat') hostChat.addMessage(msg);
+      else if (msg.type === 'chat-error') hostChat.addMessage({ role: 'system', text: msg.text });
       else if (['want-webrtc', 'answer', 'ice'].includes(msg.type)) handleSignal(msg);
       else if (msg.type === 'replaced') { if (running) stop(); $('stState').textContent = 'другой хост перехватил эфир'; }
     });

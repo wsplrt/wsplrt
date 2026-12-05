@@ -40,6 +40,9 @@ const INDEX_HTML_STR = INDEX_HTML.toString('utf8');
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_PAYLOAD = 8 * 1024 * 1024;      // кадр 2560px JPEG может весить пару МБ
 const VIEWER_HIGH_WATER = 2 << 20;        // дропаем кадры медленным зрителям
+const MAX_VIEWERS = Math.max(1, Math.min(12, Number(process.env.MAX_VIEWERS) || 3));
+const MAX_WS_CONNECTIONS = MAX_VIEWERS + 1;
+const CHAT_MAX_MEDIA = 512 * 1024;         // ограничиваем GIF/стикеры, чтобы чат не забил аплоад
 
 // ------------------------------------------------------------------ конфиг
 function parseArgs(argv) {
@@ -105,7 +108,7 @@ function parseArgs(argv) {
     }
   }
   if (cfg.tunnelToken) cfg.tunnel = true;
-  if (!cfg.host) cfg.host = cfg.tunnel ? '127.0.0.1' : '0.0.0.0';
+  if (!cfg.host) cfg.host = (cfg.tunnel || cfg.tls) ? '127.0.0.1' : '0.0.0.0';
   if (cfg.auth && !cfg.token) cfg.token = crypto.randomBytes(9).toString('base64url');
   return cfg;
 }
@@ -281,6 +284,8 @@ class WSConn {
 // ------------------------------------------------------------------- сервер
 let hostClient = null;
 const viewers = new Set();
+const wsPeers = new Set();
+const ipWindows = new Map();
 let lastFrame = null;                    // последний JPEG — новому зрителю мгновенно
 let audioMime = null;                    // mime MediaRecorder-сессии хоста (напр. audio/webm;codecs=opus)
 let audioInitChunk = null;               // первый чанк (EBML/init-сегмент) — без него MSE не заведётся у поздних
@@ -298,14 +303,45 @@ function broadcastHostStatus(online) {
   for (const v of viewers) v.sendText(msg);
 }
 
+function rateLimit(map, key, limit, windowMs) {
+  const now = Date.now();
+  let row = map.get(key);
+  if (!row || now - row.start >= windowMs) { row = { start: now, count: 0 }; map.set(key, row); }
+  row.count++;
+  return row.count <= limit;
+}
+// Не даём таблице IP-лимитов расти бесконечно при большом числе уникальных адресов.
+const ipMapCleanup = setInterval(() => {
+  const cutoff = Date.now() - 5 * 60_000;
+  for (const [key, row] of ipWindows) if (row.start < cutoff) ipWindows.delete(key);
+  if (ipWindows.size > 20_000) ipWindows.clear();
+}, 60_000);
+ipMapCleanup.unref();
+function peerIp(req) {
+  return String(req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+}
+function chatPayloadValid(msg) {
+  if (typeof msg.text !== 'string' || msg.text.length > 500) return false;
+  if (msg.media == null) return true;
+  if (typeof msg.media !== 'string' || msg.media.length > Math.ceil(CHAT_MAX_MEDIA * 4 / 3) + 128) return false;
+  const m = msg.media.match(/^data:(image\/(?:gif|png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/i);
+  if (!m) return false;
+  return Buffer.byteLength(m[2], 'base64') <= CHAT_MAX_MEDIA;
+}
+
 function requestHandler(req, res) {
+  const ip = peerIp(req);
+  if (!rateLimit(ipWindows, `http:${ip}`, 180, 60_000)) {
+    res.writeHead(429, { 'content-type': 'text/plain', 'retry-after': '60', 'connection': 'close' });
+    return res.end('429 Too Many Requests\n');
+  }
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({
       ok: true, hostOnline: !!hostClient, viewers: viewers.size,
       frames: stats.frames, audioChunks: stats.audioChunks, audioMime,
-      tls: !!tlsServer, publicIp: cfg.publicIp,
+      tls: !!tlsServer, publicIp: cfg.publicIp, maxViewers: MAX_VIEWERS,
       uptimeSec: Math.round((Date.now() - stats.startedAt) / 1000),
     }));
   }
@@ -342,7 +378,14 @@ function requestHandler(req, res) {
 function upgradeHandler(req, socket, head) {
   const u = new URL(req.url, 'http://x');
   const key = req.headers['sec-websocket-key'];
-  if (!key || !tokenOk(u.searchParams.get('k'))) {
+  const ip = peerIp(req);
+  const origin = req.headers.origin;
+  let sameOrigin = true;
+  if (origin) { try { sameOrigin = new URL(origin).host === req.headers.host; } catch { sameOrigin = false; } }
+  const requestedRole = u.searchParams.get('role') === 'host' ? 'host' : 'viewer';
+  if (!key || !sameOrigin || !tokenOk(u.searchParams.get('k')) ||
+      wsPeers.size >= MAX_WS_CONNECTIONS || (requestedRole === 'viewer' && viewers.size >= MAX_VIEWERS) ||
+      !rateLimit(ipWindows, `ws:${ip}`, 30, 60_000)) {
     socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); socket.destroy(); return;
   }
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
@@ -355,6 +398,8 @@ function upgradeHandler(req, socket, head) {
     id: crypto.randomBytes(4).toString('hex'),
     role: u.searchParams.get('role') === 'host' ? 'host' : 'viewer',
     conn: null,
+    ip,
+    chatRate: { start: 0, count: 0 },
     sendJson: (o) => conn.sendJson(o),
     sendText: (s) => conn.sendText(s),
   };
@@ -362,6 +407,7 @@ function upgradeHandler(req, socket, head) {
     (op, payload) => onWsMessage(client, op, payload),
     () => onWsClose(client));
   client.conn = conn;
+  wsPeers.add(client);
 
   if (client.role === 'host') {
     if (hostClient && hostClient !== client) { hostClient.sendJson({ type: 'replaced' }); hostClient.conn.close(); }
@@ -382,6 +428,10 @@ function upgradeHandler(req, socket, head) {
 }
 
 const server = http.createServer(requestHandler);
+server.maxConnections = MAX_WS_CONNECTIONS + 32;
+server.headersTimeout = 10_000;
+server.requestTimeout = 15_000;
+server.keepAliveTimeout = 5_000;
 server.on('upgrade', upgradeHandler);
 
 function startTlsServer() {
@@ -391,6 +441,10 @@ function startTlsServer() {
     const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostForCert);
     const { cert, key } = generateSelfSignedCert(hostForCert, isIp);
     tlsServer = https.createServer({ cert, key }, requestHandler);
+    tlsServer.maxConnections = MAX_WS_CONNECTIONS + 32;
+    tlsServer.headersTimeout = 10_000;
+    tlsServer.requestTimeout = 15_000;
+    tlsServer.keepAliveTimeout = 5_000;
     tlsServer.on('upgrade', upgradeHandler);
     tlsServer.on('error', (e) => console.error(`❌ TLS сервер: ${e.message}`));
     tlsServer.listen(cfg.tlsPort, '0.0.0.0', () => {
@@ -449,6 +503,20 @@ function onWsMessage(client, op, payload) {
         if (to) to.sendJson(msg);
       } else if (hostClient) hostClient.sendJson(msg);
       break;
+    case 'chat': {                                  // чат с жёстким rate/size limit
+      if (!chatPayloadValid(msg)) { client.sendJson({ type: 'chat-error', text: 'Сообщение слишком большое или формат файла не поддерживается.' }); break; }
+      const now = Date.now();
+      if (now - client.chatRate.start >= 10_000) client.chatRate = { start: now, count: 0, mediaCount: 0 };
+      if (++client.chatRate.count > 6) { client.sendJson({ type: 'chat-error', text: 'Лимит чата: не больше 6 сообщений за 10 секунд.' }); break; }
+      if (msg.media && ++client.chatRate.mediaCount > 1) { client.sendJson({ type: 'chat-error', text: 'Не больше одной GIF/картинки за 10 секунд, чтобы не забивать канал.' }); break; }
+      const out = JSON.stringify({ type: 'chat', id: client.id, role: client.role,
+        text: msg.text.trim().slice(0, 500), media: msg.media || null, at: now });
+      if (!msg.text.trim() && !msg.media) break;
+      if (hostClient && hostClient !== client) hostClient.sendText(out);
+      for (const v of viewers) if (v !== client) v.sendText(out);
+      client.sendText(out);
+      break;
+    }
     case 'audio-init': case 'audio-off':              // звук: старт/конец MediaRecorder-сессии -> всем зрителям
       if (client === hostClient) {
         if (msg.type === 'audio-init') { audioMime = msg.mime || null; audioInitChunk = null; }
@@ -468,6 +536,7 @@ function onWsMessage(client, op, payload) {
 }
 function viewersById(id) { for (const v of viewers) if (v.id === id) return v; return null; }
 function onWsClose(client) {
+  wsPeers.delete(client);
   if (hostClient === client) { hostClient = null; audioMime = null; audioInitChunk = null; broadcastHostStatus(false); }
   if (viewers.delete(client)) sendViewerCount();
 }

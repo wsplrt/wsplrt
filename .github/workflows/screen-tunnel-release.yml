@@ -61,11 +61,14 @@ jobs:
             kill $PID 2>/dev/null || true
             exit 1
           fi
-          if ! curl -sf http://127.0.0.1:8799/ | grep -q soundBtn; then
-            echo "::error::smoke linux: page does not contain soundBtn"
-            kill $PID 2>/dev/null || true
-            exit 1
-          fi
+          PAGE=$(curl -sf http://127.0.0.1:8799/)
+          for NEEDLE in soundBtn viewerChatPanel hostChatMessages privacyBtn micChk budgetMbps; do
+            if ! printf '%s' "$PAGE" | grep -q "$NEEDLE"; then
+              echo "::error::smoke linux: page missing $NEEDLE"
+              kill $PID 2>/dev/null || true
+              exit 1
+            fi
+          done
           kill $PID 2>/dev/null || true
           echo "smoke linux OK"
       - name: Smoke test TLS (linux)
@@ -105,11 +108,13 @@ jobs:
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             exit 1
           }
-          curl.exe -sf http://127.0.0.1:8799/ | Select-String soundBtn | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            Write-Output "::error::smoke windows: page does not contain soundBtn"
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-            exit 1
+          $page = curl.exe -sf http://127.0.0.1:8799/
+          foreach ($needle in @("soundBtn","viewerChatPanel","hostChatMessages","privacyBtn","micChk","budgetMbps")) {
+            if (-not ($page | Select-String $needle)) {
+              Write-Output "::error::smoke windows: page missing $needle"
+              Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+              exit 1
+            }
           }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           Write-Output "smoke windows OK"
@@ -151,6 +156,8 @@ jobs:
             Запусти файл → откроется браузер хоста → «Начать демонстрацию экрана» → скопируй ссылку кенту (плашка в терминале / кнопка на странице хоста). Звук включён по умолчанию: в пикере захвата выбери «весь экран» или вкладку и включи шаринг звука. Зрителю может понадобиться один клик «🔊 Включить звук» (политика автоплея браузеров).
 
             Есть белый IP? Запусти `--no-tunnel --tls --public-ip ТВОЙ_IP`, пробрось TCP 8443 на ПК. Кент открывает прямую HTTPS-ссылку (самоподписанный сертификат нужно подтвердить).
+
+            Новое: чат с GIF/стикерами (вложения с лимитами), управление громкостью, микрофон с browser noise suppression, временный приватный экран, ограничение исходящего битрейта и viewer/rate limits. Это не замена DDoS-фильтрации у провайдера.
 
             Флаги, сборка из исходников и подробности — в `screen-share/README.md`.
           files: |
