@@ -24,6 +24,11 @@
   — `chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64`
 - 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.1/SHA256SUMS.txt) — контрольные суммы
 
+**Архивы прямо в репозитории** (zip по платформам, лимит GitHub 100MB на файл не даёт один общий):
+
+- 🪟 [`screen-share/builds/screen-tunnel-win-x64.zip`](https://raw.githubusercontent.com/wsplrt/wsplrt/arena/f98ecabe-wsplrt/screen-share/builds/screen-tunnel-win-x64.zip)
+- 🐧 [`screen-share/builds/screen-tunnel-linux-x64.zip`](https://raw.githubusercontent.com/wsplrt/wsplrt/arena/f98ecabe-wsplrt/screen-share/builds/screen-tunnel-linux-x64.zip)
+
 Бинарники собирает GitHub Actions из тега `screen-tunnel-v*` (см. `.github/workflows/screen-tunnel-release.yml`), в репозитории их нет — только в релизе.
 
 Сборка вручную из исходников (нужен `npm i -D @yao-pkg/pkg` или `npx @yao-pkg/pkg`):

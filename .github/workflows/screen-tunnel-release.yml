@@ -1,7 +1,9 @@
 name: screen-tunnel builds
 
 # Бинарники screen-tunnel для Windows/Linux.
-# Релиз собирается пушем тега screen-tunnel-vX.Y.Z (или вручную: workflow_dispatch -> только артефакты).
+# - Тег screen-tunnel-vX.Y.Z  -> сборка + GitHub Release с ассетами.
+# - Ручной workflow_dispatch -> сборка + архивы (zip по платформе) коммитятся
+#   прямо в ветку репозитория в screen-share/builds/ (job archive-to-repo).
 
 on:
   push:
@@ -137,3 +139,50 @@ jobs:
             artifacts/screen-tunnel-linux-x64
             artifacts/screen-tunnel-win-x64.exe
             artifacts/SHA256SUMS.txt
+
+  archive-to-repo:
+    name: archive builds into repo
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Zip builds
+        run: |
+          cd artifacts
+          sha256sum screen-tunnel-linux-x64 screen-tunnel-win-x64.exe > SHA256SUMS.txt
+          cat > README.txt <<'EOF'
+          screen-tunnel — демка экрана по ссылке (Windows + Linux, со звуком)
+
+          1) Распакуй архив.
+          2) Запусти бинарник:
+             - Windows: screen-tunnel-win-x64.exe (SmartScreen: Подробнее -> Выполнить в любом случае)
+             - Linux: chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64
+          3) Откроется браузер хоста. Нажми "Начать демонстрацию экрана", выбери экран/окно/вкладку и включи шаринг звука в пикере захвата.
+          4) Ссылку для зрителя бери из плашки в терминале (она уже в буфере обмена) или с страницы хоста.
+
+          Node.js не нужен. cloudflared докачается сам в папку bin/ рядом с бинарником.
+          Подробнее: screen-share/README.md в репозитории wsplrt/wsplrt.
+          EOF
+          zip -9 ../screen-tunnel-linux-x64.zip screen-tunnel-linux-x64 SHA256SUMS.txt README.txt
+          zip -9 ../screen-tunnel-win-x64.zip screen-tunnel-win-x64.exe SHA256SUMS.txt README.txt
+          ls -lh ../*.zip
+      - name: Commit archives to repo
+        run: |
+          mkdir -p screen-share/builds
+          cp screen-tunnel-linux-x64.zip screen-tunnel-win-x64.zip screen-share/builds/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add screen-share/builds/
+          if git diff --cached --quiet; then echo "archives unchanged"; exit 0; fi
+          git commit -m "ci: screen-tunnel build archives (linux/win) [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
+          echo "archives pushed to ${{ github.ref_name }}"
