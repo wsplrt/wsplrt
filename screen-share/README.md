@@ -16,13 +16,13 @@
 
 ## ⬇️ Готовые бинарники (Node не нужен)
 
-**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.1.1)** — прямые ссылки:
+**[📦 Все релизы](https://github.com/wsplrt/wsplrt/releases/tag/screen-tunnel-v1.2.0)** — прямые ссылки:
 
-- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.1/screen-tunnel-win-x64.exe)
+- 🪟 **Windows:** [`screen-tunnel-win-x64.exe`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.0/screen-tunnel-win-x64.exe)
   — запусти файл. SmartScreen может ругнуться на неизвестного издателя: «Подробнее → Выполнить в любом случае». `cloudflared` докачается сам в папку `bin\` рядом с exe.
-- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.1/screen-tunnel-linux-x64)
+- 🐧 **Linux:** [`screen-tunnel-linux-x64`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.0/screen-tunnel-linux-x64)
   — `chmod +x screen-tunnel-linux-x64 && ./screen-tunnel-linux-x64`
-- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.1.1/SHA256SUMS.txt) — контрольные суммы
+- 🔐 [`SHA256SUMS.txt`](https://github.com/wsplrt/wsplrt/releases/download/screen-tunnel-v1.2.0/SHA256SUMS.txt) — контрольные суммы
 
 **Архивы прямо в репозитории** (zip по платформам, лимит GitHub 100MB на файл не даёт один общий):
 
@@ -38,6 +38,40 @@ cd screen-share
 npm run build:linux   # dist/screen-tunnel-linux-x64
 npm run build:win     # dist/screen-tunnel-win-x64.exe
 ```
+
+
+## ⚡ Белый IP — прямой доступ без Cloudflare (самое быстрое)
+
+Если у тебя **белый (публичный) IP**, Cloudflare-туннель можно вообще не использовать:
+медиа пойдёт напрямую между тобой и зрителем — без релея, без троттлинга trycloudflare.
+Это главный прирост скорости и FPS.
+
+1. **Пробрось порт на роутере:** TCP `8443` (или свой `--tls-port`) → локальный IP этого ПК.
+   В Windows/файерволе порт тоже разреши (при первом запуске бинарник спросит).
+2. **Запусти с TLS и своим IP** (сертификат сгенерируется сам, Node не нужен — бери бинарник выше):
+
+   ```bash
+   ./screen-tunnel-linux-x64 --no-tunnel --tls --public-ip ТВОЙ_БЕЛЫЙ_IP
+   # Windows: screen-tunnel-win-x64.exe --no-tunnel --tls --public-ip ТВОЙ_БЕЛЫЙ_IP
+   ```
+
+3. **Хост открывай по localhost** (плашка в терминале / автооткрытие браузера) — захват экрана
+   браузер даёт только на localhost/https-домене, а прямой IP для этого не годится.
+4. **Кенту давай прямую ссылку** — она печатается в терминале (⚡ ПРЯМАЯ) или собирается
+   в веб-интерфейсе хоста: впиши IP и порт в секцию «Прямой доступ по белому IP» — ссылка
+   соберётся сама и запомнится. Выглядит так: `https://ТВОЙ_IP:8443/?k=ТОКЕН`
+
+Нюансы:
+
+- Сертификат самоподписанный → браузер у кента один раз покажет «Дополнительно → Перейти».
+  Это нормально, главное — не путать с фишинговым сайтом: ты сам дал ему эту ссылку.
+- WebRTC-медиа идёт по UDP напрямую на твой белый IP (ICE + STUN, hole punching).
+  Проброс UDP обычно не нужен; если WebRTC не пробьётся — MJPEG по прямому TCP всё равно
+  будет заметно быстрее туннеля, звук в нём тоже есть.
+- Без `--tls` прямая ссылка будет http:// — только картинка (браузеры не дают WebRTC/MSE
+  на небезопасном origin). Для полного прямого доступа всегда нужен `--tls`.
+- **Проверка «белый ли IP»:** если на WAN-интерфейсе роутера адрес из `10.*`, `172.16–31.*`,
+  `192.168.*` или `100.64–127.*` — это CGNAT (серый IP), прямой доступ не выйдет, используй туннель.
 
 ## Быстрый старт (из исходников)
 
@@ -105,7 +139,7 @@ WebRTC и MJPEG крутятся параллельно: если WebRTC не с
 - **AIMD-адаптация**: при забитом канале fps/качество сами снижаются и сами возвращаются.
 - **Backpressure по зрителям**: тормозной клиент дропает кадры лично, общий стрим не лагает; сервер собирает кадр **один раз** на всех. Аудио при этом не дропается (порвёт MSE-поток) — у него порог в 4 раза выше.
 - **Ноль зависимостей**: свой WebSocket на Node stdlib, страница одна — туннель отдаёт её мгновенно.
-- Пресеты: Эконом `960px/10fps` · Баланс `1280px/15fps` · Макс `1920px/30fps`.
+- Пресеты: Эконом `960px/10fps` · Баланс `1280px/15fps` · Макс `1920px/30fps` (дефолт) · Ультра `до 2560px/60fps` (WebRTC до 16 Мбит/с; MJPEG на Ультре тяжёлый — AIMD сам сбросит до устойчивого). Зритель декодит через `createImageBitmap`+canvas (latest-wins) — на высоком FPS не дёргается.
 
 ## Флаги
 
@@ -140,6 +174,7 @@ node server.js --no-tunnel --host 0.0.0.0
 - **Нет звука** — проверь телеметрию хоста (строка «звук»): нет дорожки → в пикере не включён шаринг звука; у зрителя нажми «🔊 Включить звук». Для MJPEG-звука используй Chrome/Edge.
 - **Кент видит чёрный экран в WebRTC, а MJPEG нет** — открой ссылку без `webrtc=1` или нажми «↻ WebRTC» у зрителя.
 - **Захват не предлагается** — хост открыт не по localhost/https (см. предупреждение выше).
+- **Прямой IP не открывается у кента** — не проброшен TCP порт на роутере, фаервол режет, или IP на самом деле серый (CGNAT, см. выше). Проверь: `https://ТВОЙ_IP:8443/healthz` из внешней сети (не из своей же локалки).
 
 ## Файлы
 

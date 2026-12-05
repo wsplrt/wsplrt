@@ -68,6 +68,22 @@ jobs:
           fi
           kill $PID 2>/dev/null || true
           echo "smoke linux OK"
+      - name: Smoke test TLS (linux)
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x screen-share/dist/screen-tunnel-linux-x64
+          ./screen-share/dist/screen-tunnel-linux-x64 --no-tunnel --no-auth --no-open --port 8799 --tls --tls-port 8843 --public-ip 203.0.113.7 > smoke-tls.log 2>&1 &
+          PID=$!
+          OK=0
+          for i in $(seq 1 60); do
+            if curl -skf https://127.0.0.1:8843/healthz > /dev/null 2>&1; then OK=1; break; fi
+            sleep 0.5
+          done
+          echo "--- tls binary log ---"; cat smoke-tls.log || true
+          if [ "$OK" != "1" ]; then echo "::error::smoke tls: not healthy"; kill $PID 2>/dev/null || true; exit 1; fi
+          curl -skf https://127.0.0.1:8843/ | grep -q "SRV_DIRECT_PORT = '8843'" || { echo "::error::smoke tls: config not injected"; kill $PID 2>/dev/null || true; exit 1; }
+          kill $PID 2>/dev/null || true
+          echo "smoke tls OK"
       - name: Smoke test (windows)
         if: runner.os == 'Windows'
         shell: pwsh

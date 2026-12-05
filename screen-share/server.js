@@ -7,13 +7,18 @@
  *   1. HTTP + WebSocket сервер на Node stdlib (свой RFC6455, без `ws`).
  *   2. Автоматически качает cloudflared (если нет) и поднимает
  *      Cloudflare Quick Tunnel -> https://*.trycloudflare.com
- *   3. Хост стримит экран и звук (MJPEG+MediaRecorder через WS + опционально WebRTC),
+ *   3. Опционально (--tls): прямой HTTPS-сервер на белом IP без Cloudflare —
+ *      самоподписанный сертификат генерируется на лету (чистый crypto + DER).
+ *      Через него нет релейной задержки trycloudflare: MJPEG/звук идут
+ *      напрямую по TCP, WebRTC — напрямую по UDP (hole punching по ICE).
+ *   4. Хост стримит экран и звук (MJPEG+MediaRecorder через WS + опционально WebRTC),
  *      сервер раздаёт кадры/чанки зрителям с учётом backpressure.
  *
  * Бинарный протокол WS от хоста: 1-й байт 0x01 = видео-кадр JPEG, 0x02 = аудио-чанк.
- * Запуск:  node server.js [--no-tunnel] [--port 8787] [--no-auth] ...
+ * Запуск:  node server.js [--no-tunnel] [--tls --public-ip 203.0.113.7] ...
  */
 const http = require('node:http');
+const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -31,9 +36,10 @@ const EMBEDDED_INDEX_B64 = '__SCREEN_TUNNEL_INDEX_B64__';
 const INDEX_HTML = EMBEDDED_INDEX_B64.length > 100 && !EMBEDDED_INDEX_B64.startsWith('__SCREEN')
   ? Buffer.from(EMBEDDED_INDEX_B64, 'base64')
   : fs.readFileSync(path.join(ROOT, 'public', 'index.html'));
+const INDEX_HTML_STR = INDEX_HTML.toString('utf8');
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const MAX_PAYLOAD = 4 * 1024 * 1024;      // один кадр MJPEG весит << 1 МБ
-const VIEWER_HIGH_WATER = 1 << 20;        // дропаем кадры медленным зрителям
+const MAX_PAYLOAD = 8 * 1024 * 1024;      // кадр 2560px JPEG может весить пару МБ
+const VIEWER_HIGH_WATER = 2 << 20;        // дропаем кадры медленным зрителям
 
 // ------------------------------------------------------------------ конфиг
 function parseArgs(argv) {
@@ -46,6 +52,9 @@ function parseArgs(argv) {
     token: process.env.SHARE_TOKEN || null,
     tunnelToken: process.env.CLOUDFLARE_TUNNEL_TOKEN || null,
     publicUrl: process.env.PUBLIC_URL || null,
+    publicIp: process.env.PUBLIC_IP || null,
+    tls: false,
+    tlsPort: Number(process.env.TLS_PORT) || 8443,
     bin: process.env.CLOUDFLARED_BIN || null,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -59,24 +68,34 @@ function parseArgs(argv) {
       case '--no-open': cfg.open = false; break;
       case '--open': cfg.open = true; break;
       case '--no-auth': cfg.auth = false; break;
+      case '--tls': cfg.tls = true; break;
+      case '--tls-port': cfg.tlsPort = Number(next()); break;
+      case '--public-ip': cfg.publicIp = next(); break;
       case '--token': cfg.token = next(); break;
       case '--tunnel-token': cfg.tunnelToken = next(); break;
       case '--public-url': cfg.publicUrl = next(); break;
       case '--bin': cfg.bin = next(); break;
       case '-h': case '--help':
-        console.log(`screen-tunnel — демка экрана по Cloudflare-туннелю
+        console.log(`screen-tunnel — демка экрана по Cloudflare-туннелю / прямому IP
 
   node server.js [опции]
-    --port N             порт сервера (default 8787, если занят -> +1)
+    --port N             порт HTTP сервера (default 8787, если занят -> +1)
     --host H             адрес бинда (default: 127.0.0.1 с туннелем, 0.0.0.0 без)
-    --no-tunnel          без туннеля (только localhost/LAN)
+    --no-tunnel          без туннеля (только localhost/LAN/прямой IP)
     --no-open            не открывать браузер хоста автоматически
     --no-auth            без токена (ссылка открыта всем, кто знает URL)
+    --tls                поднять прямой HTTPS на --tls-port (самоподписанный серт)
+    --tls-port N         порт прямого HTTPS (default 8443) — пробрось его на роутере
+    --public-ip IP       твой белый IP: печатать прямую ссылку + серт с SAN=IP
     --token X            свой токен доступа (?k=X)
     --tunnel-token X     именованный туннель Cloudflare (run --token)
     --public-url U       публичный URL для именованного туннеля
     --bin PATH           путь к cloudflared вручную
-  env: PORT, SHARE_TOKEN, CLOUDFLARE_TUNNEL_TOKEN, PUBLIC_URL, CLOUDFLARED_BIN`);
+  env: PORT, TLS_PORT, PUBLIC_IP, SHARE_TOKEN, CLOUDFLARE_TUNNEL_TOKEN, PUBLIC_URL, CLOUDFLARED_BIN
+
+  Белый IP без Cloudflare (самое быстрое):
+    node server.js --no-tunnel --tls --public-ip 203.0.113.7
+    роутер: пробросить TCP 8443 -> этот ПК. Кент открывает https://IP:8443/?k=...`);
         process.exit(0);
       default:
         console.error(`Неизвестный флаг: ${a} (см. --help)`); process.exit(2);
@@ -90,6 +109,78 @@ function parseArgs(argv) {
 const cfg = parseArgs(process.argv.slice(2));
 const tokenOk = (k) => !cfg.auth || (typeof k === 'string' && k.length === cfg.token.length &&
   crypto.timingSafeEqual(Buffer.from(k), Buffer.from(cfg.token)));
+
+// ------------------------------------------------- самоподписанный сертификат
+// Минимальный DER-кодировщик + RSA-подпись: ноль зависимостей, работает везде,
+// включая Windows без openssl. SAN = IP (или DNS для localhost).
+function generateSelfSignedCert(hostname, isIp) {
+  const derLen = (len) => {
+    if (len < 128) return Buffer.from([len]);
+    const bytes = [];
+    let v = len;
+    while (v > 0) { bytes.unshift(v & 0xff); v >>= 8; }
+    return Buffer.from([0x80 | bytes.length, ...bytes]);
+  };
+  const tlv = (tag, content) => Buffer.concat([Buffer.from([tag]), derLen(content.length), content]);
+  const seq = (...parts) => tlv(0x30, Buffer.concat(parts));
+  const set = (...parts) => tlv(0x31, Buffer.concat(parts));
+  const oid = (arcs) => {
+    const out = [arcs[0] * 40 + arcs[1]];
+    for (let i = 2; i < arcs.length; i++) {
+      let v = arcs[i];
+      const stack = [v & 0x7f];
+      v >>= 7;
+      while (v > 0) { stack.unshift((v & 0x7f) | 0x80); v >>= 7; }
+      out.push(...stack);
+    }
+    return tlv(0x06, Buffer.from(out));
+  };
+  const integer = (buf) => {
+    let b = Buffer.from(buf);
+    if (b[0] & 0x80) b = Buffer.concat([Buffer.from([0]), b]);
+    return tlv(0x02, b);
+  };
+  const utf8 = (s) => tlv(0x0c, Buffer.from(s, 'utf8'));
+  const utcTime = (d) => {
+    const p = (n) => String(n).padStart(2, '0');
+    const s = `${p(d.getUTCFullYear() % 100)}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}` +
+      `${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
+    return tlv(0x17, Buffer.from(s, 'ascii'));
+  };
+  const bitString = (buf) => tlv(0x03, Buffer.concat([Buffer.from([0]), buf]));
+  const octetString = (buf) => tlv(0x04, buf);
+  const sha256WithRsa = seq(oid([1, 2, 840, 113549, 1, 1, 11]), Buffer.from([0x05, 0x00]));
+  const name = (cn) => seq(set(seq(oid([2, 5, 4, 3]), utf8(cn))));
+
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const spki = publicKey.export({ format: 'der', type: 'spki' });
+  const day = 86400000;
+  const sanValue = isIp
+    ? seq(tlv(0x87, Buffer.from(hostname.split('.').map(Number))))   // [7] iPAddress, implicit
+    : seq(tlv(0x82, Buffer.from(hostname, 'ascii')));                // [2] dNSName, implicit
+  const extensions = seq(
+    seq(oid([2, 5, 29, 17]), octetString(sanValue)),                              // SAN
+    seq(oid([2, 5, 29, 19]), octetString(seq(tlv(0x01, Buffer.from([0xff])))))    // basicConstraints CA:true
+  );
+  const tbs = seq(
+    tlv(0xa0, integer(Buffer.from([2]))),                         // version v3
+    integer(crypto.randomBytes(8)),                               // serial
+    sha256WithRsa,
+    name(hostname),                                               // issuer
+    seq(utcTime(new Date(Date.now() - day)), utcTime(new Date(Date.now() + 365 * day))),
+    name(hostname),                                               // subject
+    spki,
+    tlv(0xa3, extensions)                                         // [3] extensions
+  );
+  const signature = crypto.createSign('RSA-SHA256').update(tbs).sign(privateKey);
+  const certDer = seq(tbs, sha256WithRsa, bitString(signature));
+  const toPem = (label, der) =>
+    `-----BEGIN ${label}-----\n${der.toString('base64').replace(/.{1,64}/g, '$&\n')}-----END ${label}-----\n`;
+  return {
+    cert: toPem('CERTIFICATE', certDer),
+    key: privateKey.export({ format: 'pem', type: 'pkcs8' }),
+  };
+}
 
 // ------------------------------------------------------- WebSocket (RFC6455)
 function encodeFrame(opcode, payload) {
@@ -175,6 +266,7 @@ let audioMime = null;                    // mime MediaRecorder-сессии хо
 let audioInitChunk = null;               // первый чанк (EBML/init-сегмент) — без него MSE не заведётся у поздних
 const stats = { frames: 0, audioChunks: 0, bytes: 0, dropped: 0, startedAt: Date.now() };
 let listenPort = cfg.port;
+let tlsServer = null;
 
 function sendViewerCount() {
   const msg = JSON.stringify({ type: 'viewer-count', n: viewers.size });
@@ -186,13 +278,14 @@ function broadcastHostStatus(online) {
   for (const v of viewers) v.sendText(msg);
 }
 
-const server = http.createServer((req, res) => {
+function requestHandler(req, res) {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({
       ok: true, hostOnline: !!hostClient, viewers: viewers.size,
       frames: stats.frames, audioChunks: stats.audioChunks, audioMime,
+      tls: !!tlsServer, publicIp: cfg.publicIp,
       uptimeSec: Math.round((Date.now() - stats.startedAt) / 1000),
     }));
   }
@@ -201,18 +294,23 @@ const server = http.createServer((req, res) => {
       res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
       return res.end('401 · нужен токен: открой ссылку с ?k=... (её печатает сервер при старте)\n');
     }
+    // подставляем в страницу конфиг прямого доступа (порт/IP для веб-интерфейса хоста)
+    const html = INDEX_HTML_STR
+      .replaceAll('__ST_DIRECT_PORT__', String(cfg.tls ? cfg.tlsPort : listenPort))
+      .replaceAll('__ST_TLS__', cfg.tls ? '1' : '0')
+      .replaceAll('__ST_PUBLIC_IP__', cfg.publicIp || '');
     res.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
     });
-    return res.end(INDEX_HTML);
+    return res.end(html);
   }
   res.writeHead(404, { 'content-type': 'text/plain' }); res.end('404\n');
-});
+}
 
-server.on('upgrade', (req, socket, head) => {
+function upgradeHandler(req, socket, head) {
   const u = new URL(req.url, 'http://x');
   const key = req.headers['sec-websocket-key'];
   if (!key || !tokenOk(u.searchParams.get('k'))) {
@@ -252,7 +350,29 @@ server.on('upgrade', (req, socket, head) => {
     sendViewerCount();
   }
   if (head && head.length) conn.feed(head);
-});
+}
+
+const server = http.createServer(requestHandler);
+server.on('upgrade', upgradeHandler);
+
+function startTlsServer() {
+  if (!cfg.tls) return;
+  try {
+    const hostForCert = cfg.publicIp || 'localhost';
+    const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostForCert);
+    const { cert, key } = generateSelfSignedCert(hostForCert, isIp);
+    tlsServer = https.createServer({ cert, key }, requestHandler);
+    tlsServer.on('upgrade', upgradeHandler);
+    tlsServer.on('error', (e) => console.error(`❌ TLS сервер: ${e.message}`));
+    tlsServer.listen(cfg.tlsPort, '0.0.0.0', () => {
+      console.log(`🔒 Прямой HTTPS без Cloudflare: https://${hostForCert}:${cfg.tlsPort}`);
+      console.log(`   Пробрось на роутере TCP ${cfg.tlsPort} -> этот ПК. Сертификат самоподписанный:`);
+      console.log(`   зритель один раз жмёт "Дополнительно -> Перейти" — дальше всё быстро и без релея.`);
+    });
+  } catch (e) {
+    console.error(`❌ Не смог поднять TLS (${e.message}) — прямой доступ только по HTTP`);
+  }
+}
 
 function onWsMessage(client, op, payload) {
   if (op === 0x2) {                                   // бинарный пакет от хоста
@@ -375,6 +495,9 @@ function pathWithToken(role) {
   return '/' + (s ? `?${s}` : '');
 }
 function localBase() { return `http://127.0.0.1:${listenPort}`; }
+function directBase() {
+  return cfg.publicIp ? `${cfg.tls ? 'https' : 'http'}://${cfg.publicIp}:${cfg.tls ? cfg.tlsPort : listenPort}` : null;
+}
 
 function copyToClipboard(text) {
   try {
@@ -400,11 +523,12 @@ function printLinks(publicUrl) {
   const viewer = publicUrl.replace(/\/$/, '') + pathWithToken('viewer');
   const host = publicUrl.replace(/\/$/, '') + pathWithToken('host');
   const localHost = localBase() + pathWithToken('host');
+  const direct = directBase();
   const copied = copyToClipboard(viewer) ? ' (уже в буфере обмена)' : '';
   console.log(`
 ┌──────────────────────────────────────────────────────────────
 │  👀 КЕНТ ОТКРЫВАЕТ ЭТУ ССЫЛКУ (экран виден ему в браузере):
-│  ${viewer}${copied}
+│  ${viewer}${copied}${direct ? `\n│  ⚡ ПРЯМАЯ по белому IP (быстрее, без Cloudflare):\n│  ${direct}${pathWithToken('viewer')}` : ''}
 │
 │  🎬 ТЫ — хост, открой (захват экрана там):
 │  ${localHost}
@@ -421,7 +545,7 @@ async function startTunnel() {
     catch (e) {
       console.error(`❌ Не смог скачать cloudflared (${e.message}).
    Поставь вручную: https://developers.cloudflare.com/cloudflared/get-started/`);
-      console.error('   Продолжаю без туннеля — ссылки только localhost/LAN.');
+      console.error('   Продолжаю без туннеля — ссылки только localhost/LAN/прямой IP.');
       printLinks(localBase()); return;
     }
   }
@@ -455,7 +579,7 @@ function spawnTunnel(bin) {
     if (tunnelChild === child) tunnelChild = null;
     if (shuttingDown) return;
     if (++tunnelAttempts > 6) {
-      console.error('❌ Туннель несколько раз упал — сдаюсь. Работаю по localhost/LAN.');
+      console.error('❌ Туннель несколько раз упал — сдаюсь. Работаю по localhost/LAN/прямому IP.');
       if (!tunnelUrl) printLinks(localBase());
       return;
     }
@@ -477,12 +601,14 @@ function listen(port, triesLeft) {
     listenPort = port;
     console.log(`\n🖥️  screen-tunnel · http://${cfg.host}:${port}` +
       `${cfg.auth ? ' · токен выдан' : ' · БЕЗ авторизации'}`);
+    startTlsServer();
     startTunnel();
   });
 }
 function shutdown() {
   shuttingDown = true;
   try { tunnelChild && tunnelChild.kill(); } catch {}
+  try { tlsServer && tlsServer.close(); } catch {}
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 800).unref();
 }

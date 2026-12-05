@@ -22,7 +22,7 @@
   /* ---------- зритель ---------- */
   #viewerView{position:fixed;inset:0;background:#000}
   #stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-  #frame,#remote{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+  #frameCanvas,#remote{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
   #remote{width:100%;height:100%}
   #placeholder{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:var(--mut);text-align:center;padding:20px}
   #placeholder .big{font-size:42px}
@@ -66,7 +66,7 @@
 <!-- ======================= ЗРИТЕЛЬ ======================= -->
 <div id="viewerView" hidden>
   <div id="stage">
-    <img id="frame" alt="экран хоста" hidden>
+    <canvas id="frameCanvas" hidden></canvas>
     <video id="remote" autoplay playsinline hidden></video>
   </div>
   <div id="placeholder">
@@ -111,7 +111,7 @@
       <button id="startBtn" class="primary">▶ Начать демонстрацию экрана</button>
 
       <div>
-        <h2>Ссылка для кента</h2>
+        <h2>Ссылка для кента (через Cloudflare)</h2>
         <div class="linkbox" style="margin-top:8px">
           <input type="text" id="viewerLink" readonly>
           <button id="copyBtn">Копировать</button>
@@ -120,12 +120,30 @@
       </div>
 
       <div>
-        <h2>Качество (MJPEG — всегда работает через туннель)</h2>
+        <h2>⚡ Прямой доступ по белому IP (без Cloudflare — быстрее)</h2>
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="directIp" placeholder="Твой белый IP, напр. 203.0.113.7" style="flex:1;min-width:150px;font-family:var(--mono)">
+          <input type="text" id="directPort" placeholder="порт" style="width:80px;font-family:var(--mono)">
+        </div>
+        <div class="linkbox" style="margin-top:8px">
+          <input type="text" id="directLink" readonly>
+          <button id="directCopyBtn">Копировать</button>
+        </div>
+        <p class="hint" style="margin-top:6px" id="directHint">
+          Пробрось на роутере TCP порт <b id="directPortHint">8443</b> на этот ПК (и разреши его в фаерволе).
+          Сервер запущен с <kbd>--tls</kbd> — ссылка по https, зритель один раз жмёт «Дополнительно → Перейти» мимо самоподписанного серта.
+          Хост открывай по localhost — захват экрана по прямому IP браузер не даст.
+        </p>
+      </div>
+
+      <div>
+        <h2>Качество (MJPEG — всегда работает через туннель/прямой TCP)</h2>
         <div class="row" style="margin-top:8px">
           <select id="preset">
             <option value="eco">Эконом · 960px · 10fps</option>
-            <option value="balance" selected>Баланс · 1280px · 15fps</option>
-            <option value="max">Макс · 1920px · 30fps</option>
+            <option value="balance">Баланс · 1280px · 15fps</option>
+            <option value="max" selected>Макс · 1920px · 30fps</option>
+            <option value="ultra">Ультра · до 2560px · 60fps (нужен широкий канал)</option>
           </select>
         </div>
         <label style="margin-top:10px"><input type="checkbox" id="webrtcChk" checked>
@@ -149,7 +167,8 @@
 
       <p class="hint">💡 <b>Производительность:</b> статичная картинка не кодируется вообще (детект изменений
       по мини-копии кадра), качество и fps сами подстраиваются под скорость канала и тормозных зрителей.
-      Зритель с плохим инетом дропает кадры сам — общий стрим не лагает.</p>
+      Зритель с плохим инетом дропает кадры сам — общий стрим не лагает. По белому IP медиа идёт напрямую
+      (WebRTC по UDP / MJPEG по TCP), без релея Cloudflare — это главный прирост скорости.</p>
       <p class="hint">⌨️ Остановить — кнопка выше или <kbd>Ctrl</kbd>+<kbd>C</kbd> в терминале сервера.</p>
     </aside>
   </main>
@@ -161,6 +180,10 @@ const P = new URLSearchParams(location.search);
 const isHost = P.get('role') === 'host';
 const token = P.get('k') || '';
 const $ = (id) => document.getElementById(id);
+// конфиг прямого доступа подставляет сервер (в dev без подстановки — плейсхолдеры)
+const SRV_DIRECT_PORT = '__ST_DIRECT_PORT__';
+const SRV_TLS = '__ST_TLS__' === '1';
+const SRV_PUBLIC_IP = '__ST_PUBLIC_IP__';
 const wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host +
   '/?k=' + encodeURIComponent(token) + '&role=' + (isHost ? 'host' : 'viewer');
 
@@ -187,26 +210,45 @@ function pingLoop() {  // RTT до сервера — для индикации 
 /* ============================================================ ЗРИТЕЛЬ */
 if (!isHost) {
   $('viewerView').hidden = false;
-  const img = $('frame'), video = $('remote'), audioEl = $('remoteAudio');
-  let lastUrl = null, frames = 0, bytes = 0, mode = 'MJPEG', webrtcWanted = P.get('webrtc') !== '0';
-  let pc = null, pcId = null, rtcDead = false, hostOnline = false;
-  let userMuted = false;
+  const canvas = $('frameCanvas'), fctx = canvas.getContext('2d');
+  const video = $('remote'), audioEl = $('remoteAudio');
+  let frames = 0, bytes = 0, mode = 'MJPEG', webrtcWanted = P.get('webrtc') !== '0';
+  let pc = null, pcId = null, rtcDead = false, hostOnline = false, rtcRetries = 0;
+  let userMuted = false, hasFrame = false, frameSeq = 0, drawnSeq = 0;
   const mse = { ms: null, sb: null, queue: [], mime: '' };   // MSE-движок звука для MJPEG-режима
 
   function setPlaceholder(txt) {
-    if (!img.hidden || !video.hidden) return;
+    if (hasFrame || !video.hidden) return;
     $('placeholderText').textContent = txt;
   }
+  function drawBitmap(bmp, w, h, seq) {
+    if (seq < drawnSeq) { bmp && bmp.close && bmp.close(); return; }
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    fctx.drawImage(bmp, 0, 0);
+    bmp && bmp.close && bmp.close();
+    drawnSeq = seq; hasFrame = true;
+    if (mode !== 'WEBRTC') { canvas.hidden = false; video.hidden = true; $('placeholder').hidden = true; }
+    $('resLabel').textContent = w + '×' + h;
+  }
   function showFrame(buf) {
-    const url = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
-    img.onload = () => {
-      if (lastUrl) URL.revokeObjectURL(lastUrl);
-      lastUrl = url;
-      $('resLabel').textContent = img.naturalWidth + '×' + img.naturalHeight;
-    };
-    img.src = url;
-    if (mode !== 'WEBRTC') { img.hidden = false; video.hidden = true; $('placeholder').hidden = true; }
     frames++; bytes += buf.byteLength;
+    if (mode === 'WEBRTC') return;              // WebRTC-видео показываем как есть, MJPEG не рисуем
+    const seq = ++frameSeq;
+    const blob = new Blob([buf], { type: 'image/jpeg' });
+    if (window.createImageBitmap) {             // быстрый путь: декод в bitmap, рисуем на canvas
+      createImageBitmap(blob).then((bmp) => {
+        if (bmp) drawBitmap(bmp, bmp.width, bmp.height, seq);
+      }).catch(() => fallbackDraw(blob, seq));
+    } else fallbackDraw(blob, seq);
+  }
+  function fallbackDraw(blob, seq) {             // старый путь через <img> — для совсем древних браузеров
+    const url = URL.createObjectURL(blob);
+    const im = new Image();
+    im.onload = () => {
+      drawBitmap(im, im.naturalWidth, im.naturalHeight, seq);
+      URL.revokeObjectURL(url);
+    };
+    im.src = url;
   }
 
   // ---------- звук в MJPEG-режиме: MediaRecorder-чанки хоста -> MSE -> <audio> ----------
@@ -279,7 +321,7 @@ if (!isHost) {
   function setMode(m) {
     mode = m; $('modeLabel').textContent = m;
     $('rtcRetryBtn').hidden = !(m === 'MJPEG' && webrtcWanted && hostOnline && !rtcDead);
-    if (m === 'WEBRTC') { video.hidden = false; img.hidden = true; $('placeholder').hidden = true; }
+    if (m === 'WEBRTC') { video.hidden = false; canvas.hidden = true; $('placeholder').hidden = true; }
     applyMute();
     if (m === 'MJPEG') tryPlayAudio();   // вернули звук из MSE после падения WebRTC
   }
@@ -287,8 +329,12 @@ if (!isHost) {
   function failWebrtc() {
     if (mode !== 'WEBRTC' && !pc) return;
     closePc(); rtcDead = true; setMode('MJPEG');
-    if (img.src) { img.hidden = false; video.hidden = true; }
+    if (hasFrame) { canvas.hidden = false; video.hidden = true; }
     $('rtcRetryBtn').hidden = false;
+    if (rtcRetries < 3 && hostOnline) {   // ICE мог просто не пробиться с первого раза — попробуем ещё
+      rtcRetries++;
+      setTimeout(() => { if (hostOnline && mode === 'MJPEG') { rtcDead = false; wantWebrtc(); } }, 6000);
+    }
   }
   function wantWebrtc() { if (webrtcWanted && !rtcDead) sendJson({ type: 'want-webrtc' }); }
 
@@ -305,7 +351,7 @@ if (!isHost) {
       });
       pc.addEventListener('connectionstatechange', () => {
         if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) failWebrtc();
-        if (pc && pc.connectionState === 'connected') setMode('WEBRTC');
+        if (pc && pc.connectionState === 'connected') { rtcRetries = 0; setMode('WEBRTC'); }
       });
       pc.addEventListener('icecandidate', (e) => {
         if (e.candidate) sendJson({ type: 'ice', to: pcId, candidate: e.candidate });
@@ -340,15 +386,15 @@ if (!isHost) {
         hostOnline = !!msg.hostOnline;
         $('hostDot').classList.toggle('on', hostOnline);
         $('hostState').textContent = hostOnline ? 'хост в эфире' : 'хост офлайн';
-        $('placeholder').hidden = hostOnline || !img.hidden;
+        $('placeholder').hidden = hostOnline || hasFrame;
         if (hostOnline) wantWebrtc();
       } else if (msg.type === 'host-status') {
         hostOnline = msg.online;
         $('hostDot').classList.toggle('on', hostOnline);
         $('hostState').textContent = hostOnline ? 'хост в эфире' : 'хост офлайн';
-        $('offlineBadge').hidden = hostOnline || img.hidden;
-        if (!hostOnline) { closePc(); resetAudio(); setMode('MJPEG'); }
-        else { rtcDead = false; wantWebrtc(); }
+        $('offlineBadge').hidden = hostOnline || !hasFrame;
+        if (!hostOnline) { closePc(); resetAudio(); rtcRetries = 0; setMode('MJPEG'); }
+        else { rtcDead = false; rtcRetries = 0; wantWebrtc(); }
       } else if (msg.type === 'audio-init') {
         initAudio(msg.mime);
       } else if (msg.type === 'audio-off') {
@@ -380,18 +426,20 @@ if (!isHost) {
     else document.documentElement.requestFullscreen().catch(() => {});
   };
   $('stage').addEventListener('dblclick', () => $('fsBtn').click());
-  $('rtcRetryBtn').onclick = () => { rtcDead = false; wantWebrtc(); };
+  $('rtcRetryBtn').onclick = () => { rtcDead = false; rtcRetries = 0; wantWebrtc(); };
 }
 
 /* ============================================================ ХОСТ */
 if (isHost) {
   $('hostView').hidden = false;
+  // br = битрейт WebRTC, wbrFps = его кадровый потолок; fps/q — MJPEG-цели (AIMD подстроит)
   const PRESETS = {
-    eco:     { w: 960,  fps: 10, q: 0.60 },
-    balance: { w: 1280, fps: 15, q: 0.72 },
-    max:     { w: 1920, fps: 30, q: 0.82 },
+    eco:     { w: 960,  fps: 10, q: 0.60, br: 1_500_000,  wbrFps: 15 },
+    balance: { w: 1280, fps: 15, q: 0.72, br: 4_000_000,  wbrFps: 30 },
+    max:     { w: 1920, fps: 30, q: 0.82, br: 8_000_000,  wbrFps: 30 },
+    ultra:   { w: 2560, fps: 60, q: 0.87, br: 16_000_000, wbrFps: 60 },
   };
-  const settings = { ...PRESETS.balance };
+  const settings = { ...PRESETS.max };
   let eff = { fps: settings.fps, q: settings.q };       // адаптивные (AIMD)
   const video = $('preview');
   const canvas = document.createElement('canvas');
@@ -409,7 +457,7 @@ if (isHost) {
     if ($('webrtcChk').checked) q.set('webrtc', '1'); else q.set('webrtc', '0');
     return location.origin + '/?' + q.toString();
   }
-  function refreshLink() { $('viewerLink').value = viewerLink(); }
+  function refreshLink() { $('viewerLink').value = viewerLink(); refreshDirect(); }
   $('webrtcChk').onchange = refreshLink;
   $('copyBtn').onclick = async () => {
     refreshLink();
@@ -420,9 +468,45 @@ if (isHost) {
   };
   refreshLink();
 
+  // ---------- прямая ссылка по белому IP (вводишь сам, запоминается) ----------
+  const directIpEl = $('directIp'), directPortEl = $('directPort');
+  directIpEl.value = localStorage.getItem('st_direct_ip') || (SRV_PUBLIC_IP && !SRV_PUBLIC_IP.startsWith('__') ? SRV_PUBLIC_IP : '');
+  directPortEl.value = (SRV_DIRECT_PORT && !SRV_DIRECT_PORT.startsWith('__'))
+    ? SRV_DIRECT_PORT : (SRV_TLS ? '8443' : (location.port || '8787'));
+  if (!SRV_TLS) {
+    $('directHint').innerHTML = '⚠️ Сервер запущен <b>без --tls</b>: по прямому http://IP у зрителя не будет WebRTC и звука (браузеры не дают их на небезопасном origin) — только картинка MJPEG. Запусти сервер с <kbd>--tls --public-ip ТВОЙ_IP</kbd> для полного прямого доступа.';
+  }
+  function refreshDirect() {
+    const ip = directIpEl.value.trim();
+    const port = directPortEl.value.trim() || directPortEl.placeholder;
+    try { localStorage.setItem('st_direct_ip', ip); } catch {}
+    $('directPortHint').textContent = port;
+    if (!ip) {
+      $('directLink').value = '';
+      $('directLink').placeholder = 'Введи белый IP выше — ссылка соберётся сама';
+      return;
+    }
+    const q = new URLSearchParams();
+    if (token) q.set('k', token);
+    q.set('webrtc', $('webrtcChk').checked ? '1' : '0');
+    $('directLink').value = `${SRV_TLS ? 'https' : 'http'}://${ip}:${port}/?${q}`;
+  }
+  directIpEl.oninput = refreshDirect;
+  directPortEl.oninput = refreshDirect;
+  $('directCopyBtn').onclick = async () => {
+    refreshDirect();
+    if (!$('directLink').value) return;
+    try { await navigator.clipboard.writeText($('directLink').value); }
+    catch { $('directLink').select(); document.execCommand('copy'); }
+    $('directCopyBtn').textContent = 'Скопировано ✓';
+    setTimeout(() => $('directCopyBtn').textContent = 'Копировать', 1500);
+  };
+  refreshDirect();
+
   $('preset').onchange = (e) => {
     Object.assign(settings, PRESETS[e.target.value]);
     eff = { fps: settings.fps, q: settings.q }; stableTicks = 0;
+    for (const pc of pcs.values()) applySenderParams(pc);   // битрейт WebRTC — сразу на лету
   };
 
   setInterval(() => {
@@ -445,6 +529,18 @@ if (isHost) {
       }
     } catch {}
   }
+  async function applySenderParams(pc) {   // потолки битрейта/FPS энкодера под пресет
+    try {
+      const vs = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
+      if (!vs) return;
+      const params = vs.getParameters();
+      if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+      params.encodings[0].maxBitrate = settings.br;
+      params.encodings[0].maxFramerate = settings.wbrFps;
+      params.degradationPreference = settings.wbrFps >= 60 ? 'maintain-framerate' : 'maintain-resolution';
+      await vs.setParameters(params);
+    } catch {}
+  }
   async function makeOffer(viewerId) {
     if (!stream || !$('webrtcChk').checked) return;
     closePc(viewerId);
@@ -453,6 +549,7 @@ if (isHost) {
     pcs.set(viewerId, pc);
     stream.getTracks().forEach((t) => pc.addTrack(t, stream));
     preferCodecs(pc);
+    await applySenderParams(pc);
     pc.addEventListener('icecandidate', (e) => {
       if (e.candidate) sendJson({ type: 'ice', to: viewerId, candidate: e.candidate });
     });
