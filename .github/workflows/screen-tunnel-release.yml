@@ -142,15 +142,21 @@ jobs:
 
   archive-to-repo:
     name: archive builds into repo
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/screen-tunnel-')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Determine target branch
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then BR="${{ github.ref_name }}"; else BR="arena/f98ecabe-wsplrt"; fi
+          echo "branch=$BR" >> "$GITHUB_OUTPUT"
+          echo "archive target branch: $BR"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ steps.target.outputs.branch }}
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -184,5 +190,5 @@ jobs:
           git add screen-share/builds/
           if git diff --cached --quiet; then echo "archives unchanged"; exit 0; fi
           git commit -m "ci: screen-tunnel build archives (linux/win) [skip ci]"
-          git push origin HEAD:${{ github.ref_name }}
-          echo "archives pushed to ${{ github.ref_name }}"
+          git push origin HEAD:${{ steps.target.outputs.branch }}
+          echo "archives pushed to ${{ steps.target.outputs.branch }}"
