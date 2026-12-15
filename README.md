@@ -1,170 +1,243 @@
 <div align="center">
 
-<!-- ══════════════════════ SLIM GITHUB-DARK HERO ══════════════════════ -->
-<img src="./assets/gh-hero.svg" alt="wsplrt // Huggy's — GitHub Dark Terminal" width="100%" />
+<img src="./assets/EnhancedFolder-Logo.png" alt="EnhancedFolder Logo" width="320"/>
 
-<!-- ══════════════════════ COMPACT TYPING + BADGES BAR ══════════════════════ -->
-<a href="https://github.com/wsplrt">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=14&duration=2800&pause=1000&color=58A6FF&center=true&vCenter=true&repeat=true&width=760&height=26&lines=root%40wsplrt%3A~%23+C%2B%2B20+%7C+Rust+%7C+Go+%7C+Java+%E2%80%94+Systems%2C+Emulators+%26+Fullstack;0xDEADBEEF+%E2%86%92+Low-level+ports%2C+game+reworks%2C+simulations+%26+Vibe+Coding" alt="Terminal Typing SVG" />
-</a>
+# EnhancedFolder
 
-<p align="center">
-  <img src="https://komarev.com/ghpvc/?username=wsplrt&label=VIEWS&color=1f6feb&style=flat-square" alt="Profile views" />
-  <img src="https://img.shields.io/badge/UID-0%20%2F%2F%20ROOT-161b22?style=flat-square&logo=kalilinux&logoColor=58a6ff" alt="UID 0" />
-  <img src="https://img.shields.io/badge/NODE-NOVOSIBIRSK%20UTC%2B7-161b22?style=flat-square&logo=gnubash&logoColor=79c0ff" alt="Node" />
-  <img src="https://img.shields.io/badge/MODE-VIBE%20CODER-161b22?style=flat-square&logo=githubactions&logoColor=bc8cff" alt="Mode" />
-  <a href="https://github.com/wsplrt?tab=repositories"><img src="https://img.shields.io/badge/REPOS-31%2B-161b22?style=flat-square&logo=github&logoColor=e6edf3" alt="Repos" /></a>
-</p>
+**A high-performance, cross-platform file search engine — library, CLI, and REST API — written in Rust.**
+
+[![Rust](https://img.shields.io/badge/rust-1.70%2B-blue?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+[![Crates.io](https://img.shields.io/crates/v/enhanced-folder)](https://crates.io/crates/enhanced-folder)
+[![CI](https://github.com/wsplrt/EnhancedFolder/actions/workflows/rust.yml/badge.svg)](https://github.com/wsplrt/EnhancedFolder/actions)
 
 </div>
 
-<!-- ══════════════════════ MAIN COCKPIT (2 COLUMNS, SINGLE SCREEN) ══════════════════════ -->
-<table>
-<tr>
-<td width="50%" valign="top">
+---
 
-```json
-{
-  "alias": "Huggy's (@wsplrt)",
-  "core": ["C++20", "Rust", "Go", "Java"],
-  "fullstack": ["C#", "Unity", "TS", "JS", "Python"],
-  "focus": "Ports, Emus, Sims, Backends & Vibe"
+EnhancedFolder is a production-grade file indexing and search engine designed to be embedded in
+file managers, IDEs, system utilities, and any application requiring fast file discovery. It was
+forked from and fully rewritten as a rebrand of *Rusty Files*, with a cleaner CLI, refreshed
+documentation, a brand-new icon, and a machine-readable JSON output mode.
+
+## ✨ Features
+
+- ⚡ **Fast indexing** — multi-threaded directory traversal (10,000+ files/sec on SSD).
+- 🔎 **Multiple search modes** — exact, case-insensitive, fuzzy, regex, and glob matching.
+- 🧰 **Advanced filtering** — by extension, size, modification date, and custom patterns.
+- 📄 **Content search** — full-text search inside text files with encoding detection.
+- 👀 **Real-time updates** — file-system watching with automatic index synchronization.
+- 🧠 **Smart ranking** — results ranked by relevance, recency, and path depth.
+- 🪶 **Incremental updates** — only changed files are re-indexed.
+- 🚫 **Exclusion rules** — `.gitignore` patterns and custom rules.
+- 💾 **Persistent index** — SQLite-based storage with automatic migrations.
+- 🧵 **Thread-safe** — concurrent indexing and searching.
+- 🖥️ **Full-featured CLI** with an interactive mode and JSON output.
+- 🌐 **REST API + WebSocket** server for remote/real-time search.
+
+## 📦 Installation
+
+### As a library
+
+```toml
+[dependencies]
+enhanced-folder = "0.3"
+```
+
+### As a CLI tool
+
+```bash
+cargo install enhanced-folder
+```
+
+Or build from source:
+
+```bash
+git clone https://github.com/wsplrt/EnhancedFolder.git
+cd EnhancedFolder
+cargo build --release
+```
+
+The binaries will be available at `target/release/efolder` and `target/release/efolder-server`.
+
+## 🚀 Quick Start
+
+### Library usage
+
+```rust
+use enhanced_folder::prelude::*;
+
+fn main() -> Result<()> {
+    let engine = SearchEngine::new("./efolder.db")?;
+
+    engine.index_directory("/path/to/search", None)?;
+
+    let results = engine.search("*.rs")?;
+
+    for result in results {
+        println!("{}", result.file.path.display());
+    }
+
+    Ok(())
 }
 ```
 
-<div align="center">
-  <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=cpp,rust,go,java,cs,py,ts,js,html,css,unity,docker,linux,cmake,gradle,postgres,redis,neovim&perline=9" alt="Tech Stack" width="100%" />
-  </a>
-</div>
+### CLI usage
 
+```bash
+# Build an index for a directory
+efolder index /path/to/directory
 
-  <p align="center">
-    <a href="https://t.me/HugyyWugyy"><img src="https://img.shields.io/badge/Telegram-@HugyyWugyy-161b22?style=flat-square&logo=telegram&logoColor=58a6ff" alt="Telegram"/></a>
-    <a href="https://discord.com/users/1055851911171031050"><img src="https://img.shields.io/badge/Discord-huggywugyy-161b22?style=flat-square&logo=discord&logoColor=79c0ff" alt="Discord"/></a>
-    <a href="mailto:mecherakovvovam@gmail.com"><img src="https://img.shields.io/badge/Email-Contact-161b22?style=flat-square&logo=protonmail&logoColor=bc8cff" alt="mecherakovvovam@gmail.com"/></a>
-  </p>
+# Search for files
+efolder search "*.rs"
+efolder search "test ext:rs size:>1KB modified:today"
 
-</td>
-<td width="50%" valign="middle" align="center">
-  <img src="./assets/gh-telemetry.svg" alt="htop skill telemetry" width="100%" />
-</td>
-</tr>
-</table>
+# Machine-readable output for scripts / pipes
+efolder --json search "config" > results.json
 
-<!-- ══════════════════════ GITHUB METRICS (3 IDENTICAL-HEIGHT CARDS) ══════════════════════ -->
-<table>
-<tr>
-  <td width="33.3%" align="center" valign="middle">
-    <img src="./assets/gh-stats.svg" alt="GitHub Stats" width="100%" />
-  </td>
-  <td width="33.4%" align="center" valign="middle">
-    <img src="https://streak-stats.demolab.com?user=wsplrt&background=0d1117&border=30363d&stroke=21262d&ring=58a6ff&fire=79c0ff&currStreakNum=e6edf3&sideNums=c9d1d9&currStreakLabel=58a6ff&sideLabels=8b949e&dates=8b949e" alt="GitHub Streak" width="100%" />
-  </td>
-  <td width="33.3%" align="center" valign="middle">
-    <img src="./assets/gh-langs.svg" alt="Top Languages" width="100%" />
-  </td>
-</tr>
-</table>
+# Interactive mode
+efolder interactive
 
-<!-- ══════════════════════ SINGLE-LINE PROJECTS TABLE ══════════════════════ -->
-| Проект | Описание | Проект | Описание |
-| :--- | :--- | :--- | :--- |
-| [**Over-the-horizon**](https://github.com/wsplrt/Over-the-horizon) | `Java` · HORIZON MC rework ⭐ | [**android-emu**](https://github.com/wsplrt/android-emu) | `Sys` · Лёгкий Android-эмуль |
-| [**Water-simulation**](https://github.com/wsplrt/Water-simulation) | `TS` · Физика воды 2D/3D ⭐ | [**PixelBattle**](https://github.com/wsplrt/PixelBattle) | `TS` · Pixbat пиксель-арена |
-| [**VibeToonPcPort**](https://github.com/wsplrt/VibeToonPcPort) | `C++` · Нативный PC-порт | [**pjtracker**](https://github.com/wsplrt/pjtracker) | `Web` · Трекер проектов ⭐ |
-
-<!-- ══════════════════════ CONTRIBUTION SNAKE ══════════════════════ -->
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake.svg" />
-    <img alt="Contribution Snake" src="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake-dark.svg" width="92%" />
-  </picture>
-</div>
-
-<!-- ══════════════════════ COLLAPSIBLE DRAWERS ══════════════════════ -->
-<div align="center">
-  <img src="./assets/gh-divider.svg" width="100%" alt="divider" />
-</div>
-
-<details>
-<summary>📊 <b>Расширенная аналитика:</b> Trophies &amp; 12-Month Activity Stream</summary>
-<br/>
-<div align="center">
-  <img src="./assets/gh-trophies.svg" alt="GitHub Trophies" width="100%" />
-  <br/><br/>
-  <img src="./assets/gh-activity.svg" alt="Contribution Activity Stream" width="100%" />
-</div>
-</details>
-
-<details>
-<summary>🕸️ <b>Архитектура навыков (Mermaid), Roadmap и детализация стека</b></summary>
-<br/>
-
-```mermaid
-graph LR
-    ROOT["wsplrt // Huggy's"] --> SYS["Systems: C++20 / Rust / Emulation"]
-    ROOT --> NET["Backend: Go / Java / Docker / Redis"]
-    ROOT --> UI["Fullstack & Sim: C# / Unity / TS / Python"]
-
-    style ROOT fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3
-    style SYS fill:#0d1117,stroke:#79c0ff,color:#c9d1d9
-    style NET fill:#0d1117,stroke:#bc8cff,color:#c9d1d9
-    style UI fill:#0d1117,stroke:#a5d6ff,color:#c9d1d9
+# Show index statistics
+efolder stats
 ```
 
-- `[✓]` **Core Stack:** `C++`, `Rust`, `Go`, `Java`, `C#`, `TS/JS`, `Python`
-- `[→]` **Сейчас качаю:** Rust (`tokio`, lock-free, WASM), Go gRPC/K8s, C++23 SIMD/графика, JVM internals
+## 🧩 Library API
 
-</details>
+### Creating a search engine
 
-<details>
-<summary>🔐 <b>Секретный терминал:</b> Цитаты, Мемы, ASCII-арт и Base64-пасхалка</summary>
-<br/>
-<div align="center">
-  <img src="https://quotes-github-readme.vercel.app/api?type=horizontal&theme=tokyonight" alt="Dev Quote" />
-  <br/><br/>
-  <img src="https://readme-jokes.vercel.app/api?theme=tokyonight&hideBorder" alt="Dev Joke" />
-</div>
+```rust
+use enhanced_folder::prelude::*;
 
-<br/>
-
-> 💾 **Системный принцип:**  
-> *«There is no place like `127.0.0.1` — особенно в 03:00 ночи, когда `cargo build --release` наконец прошёл без единого error.»*
-
-```text
- __        __  ____   ____   _      ____   _____ 
- \ \      / / / ___| |  _ \ | |    |  _ \ |_   _|
-  \ \ /\ / /  \___ \ | |_) || |    | |_) |  | |  
-   \ V  V /    ___) ||  __/ | |___ |  _ <   | |  
-    \_/\_/    |____/ |_|    |_____||_| \_\  |_|  
-
-       [ ROOT@WSPLRT :: C++20 // RUST // GO // JAVA ]
-
-              ______
-           .-"      "-.
-          /            \
-         |,  .-.  .-.  ,|
-         | )(__/  \__)( |
-         |/     /\     \|
-         (_     ^^     _)
-          \__|IIIIII|__/
-           | \IIIIII/ |
-            `--------`
+let engine = SearchEngine::builder()
+    .index_path("./efolder.db")
+    .thread_count(8)
+    .enable_content_search(true)
+    .enable_fuzzy_search(true)
+    .cache_size(1000)
+    .exclusion_patterns(vec![
+        ".git".to_string(),
+        "node_modules".to_string(),
+        "target".to_string(),
+    ])
+    .build()?;
 ```
 
-**💬 Классика терминала:**
-- `git commit -m "fixed" && git push --force` *(живём один раз)*
-- На продакшене работает? **Не трогай. Просто оберни в Docker.**
-- `Segmentation fault (core dumped)` → *«А на моей тачке всё летало...»*
-- Когда `rustc` ругается на lifetimes 20 минут подряд → *«Зато memory-safe!»*
-- Когда на Go написал микросервис за 40 строк → *`if err != nil { return err }`*
+### Indexing directories
 
-**🧩 Расшифруй секретное сообщение (`echo "..." | base64 -d`):**
+```rust
+let count = engine.index_directory("/path/to/dir", Some(Box::new(|progress| {
+    println!("Indexed: {}/{}", progress.current, progress.total);
+})))?;
 
-```text
-QUNDRVNTIEdSQU5URUQgLy8gR3JlZXRpbmdzIGZyb20gSHVnZ3kncyAoQHdzcGxydCkg4oCUIE5vdm9zaWJpcnNrIFJvb3QgTm9kZSEgU3RhciBhIHJlcG8gaWYgeW91IGRlY29kZWQgdGhpcyA6KQ==
+println!("Indexed {} files", count);
 ```
 
-</details>
+### Searching
+
+```rust
+let results = engine.search("filename")?;
+
+use enhanced_folder::{Query, MatchMode, SizeFilter};
+
+let query = Query::new("test".to_string())
+    .with_match_mode(MatchMode::Fuzzy)
+    .with_extensions(vec!["rs".to_string(), "toml".to_string()])
+    .with_size_filter(SizeFilter::GreaterThan(1024))
+    .with_max_results(100);
+
+let results = engine.search_with_query(&query)?;
+```
+
+Query string syntax:
+
+```rust
+let results = engine.search("pattern ext:rs,txt size:>1MB modified:today mode:fuzzy")?;
+```
+
+### File-system watching
+
+```rust
+engine.start_watching("/path/to/watch")?;
+std::thread::park();
+engine.stop_watching()?;
+```
+
+### Index management
+
+```rust
+let stats = engine.get_stats()?;
+println!("Total files: {}", stats.total_files);
+
+let verification = engine.verify_index("/path/to/dir")?;
+println!("Health: {:.1}%", verification.health_percentage());
+
+engine.vacuum()?;
+engine.clear_index()?;
+```
+
+## 🔧 CLI reference
+
+| Command | Description |
+| :--- | :--- |
+| `efolder index <path>` | Build an index for a directory. |
+| `efolder update <path>` | Update an existing index incrementally. |
+| `efolder search <query>` | Search for files (`--json` for JSON output). |
+| `efolder stats` | Show index statistics. |
+| `efolder verify <path>` | Verify index integrity against a directory. |
+| `efolder watch <path>` | Watch a directory and keep the index in sync. |
+| `efolder clear --confirm` | Clear the index. |
+| `efolder vacuum` | Optimize the database. |
+| `efolder export -o out.json [-q query]` | Export search results. |
+| `efolder interactive` | Start interactive search mode. |
+
+Global flags: `-i, --index <PATH>` (index database, default `./efolder.db`),
+`--verbose`, `--no-color`, and `--json`.
+
+## 🌐 REST API & WebSocket
+
+A full-featured HTTP server is available via the `efolder-server` binary. See
+[API.md](API.md) for the complete endpoint reference, environment variables, and
+WebSocket events.
+
+```bash
+EFOLDER_DATABASE__PATH=./efolder.db efolder-server
+```
+
+## 🔍 Query syntax
+
+- **Basic search**: `filename`
+- **Extension filter**: `pattern ext:rs` or `pattern ext:rs,txt,md`
+- **Size filter**: `size:>1MB`, `size:<500KB`, `size:1KB..10MB`
+- **Date filter**: `modified:today`, `modified:week`, `modified:2024-01-01`
+- **Match mode**: `mode:fuzzy`, `mode:regex`, `mode:glob`, `mode:exact`
+
+## 📁 Project layout
+
+```
+src/
+  cli/        Command-line interface (efolder)
+  core/       Engine, configuration, types, errors
+  filters/    Extension / size / date / exclusion filters
+  indexer/    Walker, builder, content & incremental indexing
+  search/     Query parser, matcher, fuzzy, ranker, executor
+  server/     REST API + WebSocket (efolder-server)
+  storage/    SQLite database, schema, migrations, cache, bloom
+  utils/      Encoding, hashing, mime, path helpers
+  watcher/    Debouncer, monitor, synchronizer
+benches/      Criterion benchmarks
+examples/     Runnable library examples
+config/       Default & production TOML configs
+```
+
+## 🛠️ Development
+
+```bash
+cargo build --release
+cargo test
+cargo bench
+```
+
+## 📄 License
+
+Released under the [MIT License](LICENSE).
