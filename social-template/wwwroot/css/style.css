@@ -1,0 +1,134 @@
+/* ════════════════════════════════════════════════════════════════════
+   ШАБЛОН СОЦСЕТИ — файл стилей (style.css)
+   ────────────────────────────────────────────────────────────────────
+   Это НАМЕРЕННО МИНИМАЛЬНАЯ заготовка. Каркас и базовые правила уже
+   есть, остальное дописываешь сам. Каждая секция подписана:
+     • ЧТО она стилизует
+     • КУДА смотреть (какой класс / id в index.html)
+     • ДЛЯ КОГО (какой экран / вкладка)
+
+   Как ориентироваться по классам из index.html:
+     .screen      — полноэкранные «экраны»: #auth (вход) и #app (всё остальное)
+     .card        — карточка с формой входа/регистрации
+     .topbar      — верхняя панель (#app) с именем и кнопками навигации
+     .view        — вкладки: #view-feed / #view-friends / #view-chat
+     .list        — списки: лента, друзья, заявки, результаты поиска
+     .composer    — поля создания поста / сообщения
+     .post        — отдельная карточка поста в ленте
+     .chat-*      — блоки личных чатов
+   ════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. БАЗОВОЕ / СБРОС ────────────────────────────────────────────────
+   ДЛЯ КОГО: весь сайт.
+   ПИШИ СЮДА: box-sizing, цвет фона страницы, базовый шрифт,
+   глобальные отступы, плавные переходы. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #f5f5f5;
+  color: #111;
+}
+
+/* ── 2. УТИЛИТЫ ────────────────────────────────────────────────────────
+   .hidden прячет блок (им переключает JS). НЕ ТРОГАЙ. */
+.hidden { display: none !important; }
+.muted  { color: #888; font-size: 13px; }
+.error  { color: #c0392b; font-size: 13px; min-height: 16px; }
+
+/* ── 3. ЭКРАНЫ (.screen) ───────────────────────────────────────────────
+   ДЛЯ КОГО: оба «экрана» — #auth (вход/рега) и #app (интерфейс).
+   ПИШИ СЮДА: как экран выравнивается (центр/сетка), фон, мин. высоту. */
+.screen { min-height: 100vh; }
+
+/* ── 4. КАРТОЧКА формы входа/реги (.card) ──────────────────────────────
+   ДЛЯ КОГО: блок с формой на экране #auth.
+   ПИШИ СЮДА: фон, тень, радиус углов, ширину, внутренние отступы. */
+.card {
+  max-width: 360px;
+  margin: 8vh auto;
+  background: #fff;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.08);
+}
+.card h1 { margin: 0 0 4px; }
+
+/* ── 5. ВКЛАДКИ Вход ⇄ Регистрация (.tabs, .tab) ───────────────────────
+   ДЛЯ КОГО: переключатель внутри .card.
+   ПИШИ СЮДА: вид неактивной/активной вкладки, ховер, цвет рамки. */
+.tabs { display: flex; gap: 8px; margin: 12px 0; }
+.tab {
+  flex: 1; padding: 8px; border: 1px solid #ddd; background: #fafafa;
+  border-radius: 8px; cursor: pointer;
+}
+.tab.active { background: #111; color: #fff; border-color: #111; }
+
+/* ── 6. ФОРМЫ и ПОЛЯ (.form, .inline, input, textarea, button) ────────
+   ДЛЯ КОГО: все формы (вход, рега, поиск, composer поста, чат).
+   ПИШИ СЮДА: высоту/радиус/бордер инпутов, вид и ховер кнопок,
+   цвета акцента бренда. */
+.form, .composer, .chat-composer { display: flex; flex-direction: column; gap: 8px; }
+.form input, .form textarea,
+.composer textarea, .chat-composer input, .inline input {
+  padding: 10px; border: 1px solid #ddd; border-radius: 8px; font: inherit;
+}
+button {
+  padding: 10px 14px; border: 0; border-radius: 8px;
+  background: #111; color: #fff; cursor: pointer; font: inherit;
+}
+button:hover { opacity: .9; }
+
+/* ── 7. ВЕРХНЯЯ ПАНЕЛЬ (.topbar) ───────────────────────────────────────
+   ДЛЯ КОГО: шапка основного интерфейса (#app) с именем и навигацией.
+   ПИШИ СЮДА: фон, высоту, выравнивание, вид nav-кнопок (.nav-btn). */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: #fff; border-bottom: 1px solid #eee;
+}
+.topbar nav { display: flex; gap: 8px; }
+.nav-btn { background: #f0f0f0; color: #111; }
+.nav-btn.active { background: #111; color: #fff; }
+
+/* ── 8. КОНТЕЙНЕР и ВИДЫ (.container, .view) ──────────────────────────
+   ДЛЯ КОГО: основная область под вкладками (лента / друзья / чаты).
+   ПИШИ СЮДА: макс. ширину колонки, центрирование, отступы, заголовки h2. */
+.container { max-width: 640px; margin: 0 auto; padding: 16px; }
+.view h2 { font-size: 16px; margin: 18px 0 8px; }
+
+/* ── 9. СПИСКИ (.list) ────────────────────────────────────────────────
+   ДЛЯ КОГО: #feed-list, #friends-list, #requests-list, #search-list.
+   ПИШИ СЮДА: отступы между элементами, фон/радиус карточек элементов. */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.list > div {
+  background: #fff; border: 1px solid #eee; border-radius: 10px; padding: 12px;
+}
+
+/* ── 10. ПОСТ (.post) ─────────────────────────────────────────────────
+   ДЛЯ КОГО: отдельная карточка поста в ленте (#feed-list).
+   ПИШИ СЮДА: оформление заголовка автора (.meta), текста (.content),
+   блока репоста (.repost) и кнопок (.actions button). */
+.post .meta { font-size: 13px; color: #888; margin-bottom: 6px; }
+.post .repost { background: #f0f0f0; padding: 8px; border-radius: 8px; margin: 6px 0; }
+.post .actions { display: flex; gap: 12px; margin-top: 8px; }
+.post .actions button { background: #f0f0f0; color: #111; padding: 6px 10px; }
+
+/* ── 11. ЧАТЫ (.chat-*) ───────────────────────────────────────────────
+   ДЛЯ КОГО: экран личных сообщений (#view-chat).
+   ПИШИ СЮДА: раскладку (диалоги слева, переписка справа),
+   пузыри сообщений (входящие .in / исходящие .out), поле ввода. */
+.chat-layout { display: flex; gap: 12px; }
+.chat-dialogs { width: 200px; display: flex; flex-direction: column; gap: 6px; }
+.chat-dialogs > div { padding: 8px; background: #fff; border-radius: 8px; cursor: pointer; }
+.chat-main { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.chat-messages { display: flex; flex-direction: column; gap: 6px; min-height: 300px; }
+.chat-messages > div { padding: 8px 10px; border-radius: 10px; max-width: 80%; }
+.chat-messages > div.out { background: #111; color: #fff; align-self: flex-end; }
+.chat-messages > div.in  { background: #fff; border: 1px solid #eee; align-self: flex-start; }
+.chat-composer { flex-direction: row; }
+.chat-composer input { flex: 1; }
+
+/* ════════════════════════════════════════════════════════════════════
+   12. МЕСТО ДЛЯ ТВОИХ СТИЛЕЙ
+   ↓↓↓ Пиши свои дополнительные правила ниже ↓↓↓
+   ════════════════════════════════════════════════════════════════════ */

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Соцсеть (шаблон)</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+  <!-- ░░░░░░░░ ЭКРАН ВХОДА / РЕГИСТРАЦИИ (#auth) ░░░░░░░░ -->
+  <section id="auth" class="screen">
+    <div class="card">
+      <h1>Соцсеть</h1>
+      <p class="muted">шаблон на C# + HTML/CSS/JS</p>
+
+      <div class="tabs">
+        <button id="tab-login" class="tab active">Вход</button>
+        <button id="tab-register" class="tab">Регистрация</button>
+      </div>
+
+      <!-- Форма входа -->
+      <form id="form-login" class="form">
+        <input name="username" placeholder="Логин" required />
+        <input name="password" type="password" placeholder="Пароль" required />
+        <button type="submit">Войти</button>
+        <p class="error" id="login-error"></p>
+      </form>
+
+      <!-- Форма регистрации: почта просто сохраняется, код не запрашивается -->
+      <form id="form-register" class="form hidden">
+        <input name="username" placeholder="Логин" required />
+        <input name="email" type="email" placeholder="Почта (не подтверждается)" />
+        <input name="password" type="password" placeholder="Пароль" required />
+        <button type="submit">Создать аккаунт</button>
+        <p class="error" id="register-error"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ░░░░░░░░ ОСНОВНОЙ ИНТЕРФЕЙС (#app) ░░░░░░░░ -->
+  <div id="app" class="screen hidden">
+    <header class="topbar">
+      <strong id="me-name">—</strong>
+      <nav>
+        <button class="nav-btn active" data-view="feed">Лента</button>
+        <button class="nav-btn" data-view="friends">Друзья</button>
+        <button class="nav-btn" data-view="chat">Чаты</button>
+        <button id="logout-btn">Выйти</button>
+      </nav>
+    </header>
+
+    <main class="container">
+
+      <!-- ЛЕНТА -->
+      <section id="view-feed" class="view">
+        <form id="form-post" class="composer">
+          <textarea name="content" placeholder="Что нового?" rows="3"></textarea>
+          <button type="submit">Опубликовать</button>
+        </form>
+        <div id="feed-list" class="list"></div>
+      </section>
+
+      <!-- ДРУЗЬЯ -->
+      <section id="view-friends" class="view hidden">
+        <h2>Заявки в друзья</h2>
+        <div id="requests-list" class="list"></div>
+
+        <h2>Мои друзья</h2>
+        <div id="friends-list" class="list"></div>
+
+        <h2>Поиск людей</h2>
+        <form id="form-search" class="inline">
+          <input name="q" placeholder="ник пользователя" />
+          <button type="submit">Найти</button>
+        </form>
+        <div id="search-list" class="list"></div>
+      </section>
+
+      <!-- ЧАТЫ -->
+      <section id="view-chat" class="view hidden">
+        <div class="chat-layout">
+          <aside id="dialogs" class="chat-dialogs"></aside>
+          <div class="chat-main">
+            <div id="chat-messages" class="chat-messages"></div>
+            <form id="form-message" class="chat-composer">
+              <input name="content" placeholder="Сообщение..." autocomplete="off" />
+              <button type="submit">Отправить</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
