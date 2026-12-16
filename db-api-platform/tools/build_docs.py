@@ -446,8 +446,26 @@ def build_appendix(doc: Document) -> None:
             ["diagrams/schema-physical.png", "физическая модель"],
             ["diagrams/er.mmd", "ER-диаграмма Mermaid"],
             ["tools/*.py", "генераторы данных, диаграмм, отчёта и проверки"],
-            ["docs/*.md", "документация по этапам проекта"]]
+            ["docs/*.md", "документация по этапам проекта"],
+            ["docs/screenshots/*.png", "снимки интерфейса phpMyAdmin"]]
     add_table(doc, rows)
+
+    add_heading(doc, "Приложение В. Интерфейс phpMyAdmin", 1)
+    p = doc.add_paragraph()
+    add_inline(p, "Снимки собраны из тех же данных, что загружают скрипты проекта: те же "
+                  "18 таблиц, те же 900 строк журнала, тот же запрос Q6. На защите покажите "
+                  "собственные скриншоты из phpMyAdmin — числа на них должны совпадать с этими.")
+
+    shots = [
+        ("01-databases.png", "Рис. В.1. Структура базы api_platform: 18 таблиц, 7 представлений, 2 триггера"),
+        ("02-designer.png", "Рис. В.2. «Дизайнер»: таблицы и линии связей внешних ключей"),
+        ("03-table-structure.png", "Рис. В.3. Структура таблицы vendors: поля, типы, индексы, внешний ключ"),
+        ("04-query-result.png", "Рис. В.4. Выполнение запроса Q6: 16 строк, превышение лимита выделено"),
+        ("05-view-browse.png", "Рис. В.5. Просмотр представления v_quota_status: 126 строк"),
+        ("06-triggers.png", "Рис. В.6. Триггеры квот и результат их срабатывания: 75 оповещений"),
+    ]
+    for filename, caption in shots:
+        add_image(doc, ROOT / "docs" / "screenshots" / filename, width_in=6.5, caption=caption)
 
 
 def main() -> None:
@@ -493,7 +511,8 @@ def main() -> None:
                 titles.append(line[2:].strip())
                 break
     build_toc(doc, titles + ["Приложение А. Ключевые фрагменты DDL",
-                             "Приложение Б. Состав файлов проекта"])
+                             "Приложение Б. Состав файлов проекта",
+                             "Приложение В. Интерфейс phpMyAdmin"])
 
     for filename in SECTIONS:
         parse_md(doc, DOCS / filename)

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Сборка презентации docs/Презентация_API_платформа.pptx (12 слайдов + заметки).
+Сборка презентации docs/Презентация_API_платформа.pptx (13 слайдов + заметки).
+
+Скриншоты phpMyAdmin берутся из docs/screenshots (генерируются tools/make_screenshots.py).
 
 Запуск:  python3 tools/build_presentation.py
 Требуется: pip install python-pptx
@@ -20,6 +22,7 @@ from pptx.util import Emu, Inches, Pt
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "Презентация_API_платформа.pptx"
 DIAG = ROOT / "diagrams"
+SHOTS = ROOT / "docs" / "screenshots"
 
 NAVY = RGBColor(0x16, 0x32, 0x4F)
 NAVY_LIGHT = RGBColor(0x24, 0x48, 0x6B)
@@ -131,7 +134,7 @@ def footer(s, index: int) -> None:
     text(s, 0.7, 7.1, 9.5, 0.3,
          "База данных для платформы управления API, квотами и жизненным циклом вендоров",
          size=9, color=GRAY)
-    text(s, 11.9, 7.1, 0.75, 0.3, f"{index} / 12", size=9, color=GRAY, align=PP_ALIGN.RIGHT)
+    text(s, 11.9, 7.1, 0.75, 0.3, f"{index} / 13", size=9, color=GRAY, align=PP_ALIGN.RIGHT)
 
 
 def code_box(s, x, y, w, h, code, size=11, title=None):
@@ -383,54 +386,84 @@ notes(s, "Наивная версия хранила название и стр�
 # 7. Физическая модель и Дизайнер
 # ---------------------------------------------------------------------------
 s = slide()
-header(s, "06", "Физическая модель и «Дизайнер» phpMyAdmin", "MySQL 8.0 · InnoDB · utf8mb4 · CHECK-ограничения")
+header(s, "06", "Физическая модель и «Дизайнер» phpMyAdmin",
+       "MySQL 8.0 · InnoDB · utf8mb4 · 23 связи между таблицами")
+add_image_fit(s, SHOTS / "02-designer.png", 0.5, 1.5, 7.72, 4.83)
+text(s, 0.5, 6.4, 7.72, 0.3,
+     "phpMyAdmin → api_platform → «Дизайнер»: 18 таблиц и линии внешних ключей",
+     size=10, color=GRAY, italic=True)
 
-rect(s, 0.7, 1.6, 6.1, 2.6, fill=WHITE, line=BORDER, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.03)
-text(s, 0.95, 1.72, 5.6, 0.3, "ТИПЫ ДАННЫХ", size=11, color=ORANGE, bold=True)
-rows = [
+rect(s, 8.45, 1.5, 4.35, 2.28, fill=WHITE, line=BORDER,
+     shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
+text(s, 8.68, 1.62, 3.9, 0.3, "ТИПЫ ДАННЫХ", size=10.5, color=ORANGE, bold=True)
+type_rows = [
     ("Идентификаторы", "INT / BIGINT UNSIGNED"),
-    ("Деньги", "DECIMAL(10,2), DECIMAL(10,4)"),
-    ("Время", "DATETIME(3) для журнала вызовов"),
-    ("Ключи", "CHAR(64) — SHA-256, только хеш"),
-    ("Перечисления", "ENUM, TINYINT(1)"),
+    ("Деньги", "DECIMAL(10,2) и (10,4)"),
+    ("Время", "DATETIME(3) — журнал"),
+    ("Секреты", "CHAR(64): хеш SHA-256"),
+    ("Справочники", "ENUM, TINYINT(1)"),
 ]
-ty = 2.08
-for label, value in rows:
-    text(s, 0.95, ty, 2.2, 0.28, label, size=11.5, color=GRAY)
-    text(s, 3.0, ty, 3.6, 0.28, value, size=11.5, color=TEXT, font=MONO)
-    ty += 0.4
+ty = 1.98
+for label, value in type_rows:
+    text(s, 8.68, ty, 1.75, 0.26, label, size=9.6, color=GRAY)
+    text(s, 10.25, ty, 2.45, 0.26, value, size=9.4, color=TEXT, font=MONO)
+    ty += 0.33
 
-rect(s, 0.7, 4.4, 6.1, 2.35, fill=WHITE, line=BORDER, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.03)
-text(s, 0.95, 4.52, 5.6, 0.3, "ЦЕЛОСТНОСТЬ", size=11, color=ORANGE, bold=True)
-bullets(s, 0.95, 4.88, 5.6, 1.7, [
-    "23 внешних ключа (RESTRICT / CASCADE / SET NULL)",
-    "CHECK: dates, price ≥ 0, status_code 100–599",
-    "UNIQUE: код вендора, e-mail, хеш ключа, квоты",
+rect(s, 8.45, 3.95, 4.35, 1.95, fill=WHITE, line=BORDER,
+     shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
+text(s, 8.68, 4.07, 3.9, 0.3, "ЦЕЛОСТНОСТЬ", size=10.5, color=ORANGE, bold=True)
+bullets(s, 8.68, 4.42, 3.95, 1.75, [
+    "23 внешних ключа: RESTRICT / CASCADE",
+    "CHECK: даты, цена ≥ 0, статус 100–599",
+    "UNIQUE: код, e-mail, хеш ключа",
     "Индексы под отчёты: (api_key_id, requested_at)",
-], size=11.5, gap=5)
-
-ph = rect(s, 7.15, 1.6, 5.48, 5.15, fill=RGBColor(0xF7, 0xF9, 0xFB), line=ORANGE,
-          shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.03)
-from pptx.enum.dml import MSO_LINE_DASH_STYLE
-ph.line.dash_style = MSO_LINE_DASH_STYLE.DASH
-text(s, 7.45, 3.15, 4.9, 1.4,
-     "МЕСТО ДЛЯ СКРИНШОТА\n\nphpMyAdmin → база api_platform → вкладка «Дизайнер»\n"
-     "(18 таблиц и линии связей)", size=13, color=GRAY, align=PP_ALIGN.CENTER, spacing=1.1)
-text(s, 7.45, 5.9, 4.9, 0.5, "Замените этот блок своим скриншотом", size=10, color=ORANGE,
-     align=PP_ALIGN.CENTER, italic=True)
+], size=9.6, gap=5)
+text(s, 8.45, 6.08, 4.35, 0.4,
+     "18 таблиц · 23 связи · скрипт идемпотентен",
+     size=9.4, color=GRAY, italic=True)
 footer(s, 7)
-notes(s, "Физическая модель создана в MySQL 8.0, InnoDB, utf8mb4. Использованы INT UNSIGNED "
-         "для ключей, DECIMAL для цен, DATETIME(3) для журнала, CHAR(64) для хеша ключа. "
-         "Добавлены CHECK-ограничения. Связи настроены и проверены в Дизайнере phpMyAdmin — "
-         "на скриншоте видно 18 таблиц и линии внешних ключей.")
+notes(s, "Физическая модель создана в MySQL 8.0, InnoDB, utf8mb4. Слева — скриншот «Дизайнера» " +
+         "phpMyAdmin: таблицы и линии внешних ключей. Суррогатные ключи INT UNSIGNED, деньги — " +
+         "DECIMAL, время — DATETIME(3), хеши ключей — CHAR(64). CHECK, UNIQUE и 23 внешних ключа " +
+         "обеспечивают целостность.")
 
 # ---------------------------------------------------------------------------
-# 8. SQL: создание таблиц
+# 8. База данных в phpMyAdmin
 # ---------------------------------------------------------------------------
 s = slide()
-header(s, "07", "SQL-код создания таблиц", "Фрагмент DDL: таблица вендоров — корень жизненного цикла")
+header(s, "07", "База данных в phpMyAdmin",
+       "18 таблиц · 7 представлений · 2 триггера · 75 оповещений о квотах")
+add_image_fit(s, SHOTS / "01-databases.png", 0.5, 1.5, 7.7, 4.81)
+text(s, 0.5, 6.4, 7.7, 0.3,
+     "Структура базы: 18 таблиц InnoDB · 900 строк в журнале request_logs",
+     size=10, color=GRAY, italic=True)
 
-code_box(s, 0.7, 1.6, 7.6, 4.9, """CREATE TABLE vendors (
+add_image_fit(s, SHOTS / "06-triggers.png", 8.45, 1.5, 4.35, 2.72)
+text(s, 8.45, 4.3, 4.35, 0.3,
+     "Триггеры квот: AFTER INSERT / UPDATE → 75 оповещений",
+     size=10, color=GRAY, italic=True)
+
+rect(s, 8.45, 4.72, 4.35, 1.78, fill=LIGHT,
+     shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
+text(s, 8.7, 4.84, 3.9, 0.3, "ЧТО ВНУТРИ БАЗЫ", size=10.5, color=ORANGE, bold=True)
+bullets(s, 8.7, 5.18, 3.9, 1.2, [
+    "18 таблиц, 23 связи, 900 вызовов",
+    "7 представлений и 2 триггера",
+    "Импорт: sql/99_all_in_one.sql",
+    "6 ролей доступа — на слайде 12",
+], size=9.6, gap=5)
+footer(s, 8)
+notes(s, "Это сама база: список таблиц с числом строк и объёмом, представления и триггеры. " +
+         "Данные загружены скриптом, триггеры сразу сформировали 75 оповещений о квотах. " +
+         "Весь проект разворачивается одним файлом 99_all_in_one.sql.")
+
+# ---------------------------------------------------------------------------
+# 9. SQL: создание таблиц
+# ---------------------------------------------------------------------------
+s = slide()
+header(s, "08", "SQL-код создания таблиц", "Фрагмент DDL: таблица вендоров — корень жизненного цикла")
+
+code_box(s, 0.5, 1.5, 7.5, 4.05, """CREATE TABLE vendors (
     vendor_id         INT UNSIGNED     NOT NULL AUTO_INCREMENT,
     code              VARCHAR(32)      NOT NULL,
     name              VARCHAR(120)     NOT NULL,
@@ -447,136 +480,116 @@ code_box(s, 0.7, 1.6, 7.6, 4.9, """CREATE TABLE vendors (
     CONSTRAINT fk_vendors_status FOREIGN KEY (current_status_id)
         REFERENCES vendor_statuses (status_id)
         ON UPDATE CASCADE ON DELETE RESTRICT
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;""", size=10.5, title="01_schema.sql")
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;""", size=9.3, title="01_schema.sql")
 
-rect(s, 8.6, 1.6, 4.0, 4.9, fill=LIGHT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
-text(s, 8.85, 1.75, 3.5, 0.3, "ОГРАНИЧЕНИЯ", size=11, color=ORANGE, bold=True)
-bullets(s, 8.85, 2.12, 3.5, 4.2, [
+add_image_fit(s, SHOTS / "03-table-structure.png", 8.25, 1.5, 4.85, 3.03)
+text(s, 8.25, 4.6, 4.7, 0.5,
+     "Та же таблица в phpMyAdmin: 9 полей, 4 индекса, 1 внешний ключ",
+     size=9.5, color=GRAY, italic=True)
+
+bullets(s, 8.25, 5.12, 4.7, 1.65, [
     "PRIMARY KEY — суррогатный ключ",
     "UNIQUE — код и e-mail вендора",
-    "FOREIGN KEY — ссылка на справочник статусов",
-    "ON DELETE RESTRICT — нельзя удалить вендора со связями",
-    "NOT NULL + CHECK — корректность данных",
-    "Всего 18 таблиц, скрипт идемпотентен (DROP + CREATE)",
-], size=11.5, gap=10)
-footer(s, 8)
-notes(s, "Таблицы созданы SQL-скриптом. Вот ключевой фрагмент: первичный ключ, уникальные "
-         "индексы на код и e-mail, внешний ключ на справочник статусов с ON DELETE RESTRICT. "
-         "Ограничения NOT NULL, UNIQUE и CHECK не дают записать некорректные данные.")
-
-# ---------------------------------------------------------------------------
-# 9. Запросы
-# ---------------------------------------------------------------------------
-s = slide()
-header(s, "08", "SQL-запросы и их выполнение", "15 запросов: JOIN, агрегация, подзапросы, оконные функции")
-
-code_box(s, 0.7, 1.6, 6.55, 3.15, """-- Q6. Квоты декабря: расход выше 90 % лимита
-SELECT a.name AS app_name,
-       p.name AS product_name,
-       m.code AS metric_code,
-       pq.limit_value, qu.used_value,
-       ROUND(qu.used_value / pq.limit_value * 100, 1)
-           AS usage_pct
-FROM quota_usage qu
-JOIN plan_quotas pq  ON pq.quota_id = qu.quota_id
-JOIN metrics m       ON m.metric_id = pq.metric_id
-JOIN subscriptions s ON s.subscription_id = qu.subscription_id
-JOIN plans pl        ON pl.plan_id = s.plan_id
-JOIN api_products p  ON p.product_id = pl.product_id
-JOIN consumer_apps a ON a.app_id = s.app_id
-WHERE qu.period_start = '2026-12-01'
-  AND qu.used_value >= pq.limit_value * 0.9
-ORDER BY usage_pct DESC;""", size=9.5)
-
-text(s, 7.55, 1.6, 5.05, 0.3, "РЕЗУЛЬТАТ (16 строк)", size=11, color=GREEN, bold=True)
-# мини-таблица результата
-rows = [
-    ("app_name", "metric_code", "usage, %"),
-    ("Aurora Dashboard", "bandwidth_mb", "124.0"),
-    ("FleetOps", "requests", "124.0"),
-    ("PayLink Checkout", "requests", "124.0"),
-    ("Radiology Portal", "requests", "124.0"),
-    ("QuantDesk", "requests", "118.0"),
-]
-tx, ty = 7.55, 1.95
-for i, row in enumerate(rows):
-    fill = NAVY if i == 0 else (WHITE if i % 2 else LIGHT)
-    color = WHITE if i == 0 else TEXT
-    for j, cell in enumerate(row):
-        widths = [2.25, 1.55, 1.15]
-        x = tx + sum(widths[:j])
-        rect(s, x, ty, widths[j], 0.38, fill=fill, line=BORDER if i else None)
-        text(s, x + 0.08, ty + 0.08, widths[j] - 0.12, 0.28, cell, size=10.5, color=color,
-             bold=(i == 0), font=FONT if i == 0 else MONO)
-    ty += 0.38
-
-text(s, 7.55, 4.55, 5.0, 0.3, "ДРУГИЕ ЗАПРОСЫ", size=11, color=ORANGE, bold=True)
-bullets(s, 7.55, 4.9, 5.0, 1.9, [
-    "Q3 — топ-5 продуктов по вызовам",
-    "Q8 — нагрузка по дням (DATE + CASE)",
-    "Q10/Q11 — EXISTS и NOT EXISTS",
-    "Q13 — ROW_NUMBER() OVER (PARTITION BY)",
-    "Q16 — DML в транзакции с ROLLBACK",
-], size=11.5, gap=6)
-
-rect(s, 0.7, 5.0, 6.55, 1.75, fill=LIGHT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
-text(s, 0.95, 5.12, 6.0, 0.3, "ЧТО ПОКАЗЫВАЕТ ЗАПРОС", size=11, color=GRAY, bold=True)
-text(s, 0.95, 5.5, 6.0, 1.0,
-     "16 фактов расхода по 12 подпискам уже выше 90 % лимита, из них 12 — за 100 %. "
-     "Это готовый рабочий список для биллинга и поддержки.",
-     size=12, color=TEXT, spacing=1.05)
+    "FOREIGN KEY → vendor_statuses, ON DELETE RESTRICT",
+    "NOT NULL + CHECK + AUTO_INCREMENT",
+], size=9.6, gap=5)
+text(s, 0.5, 5.68, 7.5, 0.3,
+     "18 таблиц · 23 связи · CHECK, UNIQUE, индексы · MySQL 8 и MariaDB 10.6+",
+     size=9.5, color=GRAY, italic=True)
+text(s, 0.5, 6.0, 7.5, 0.3,
+     "Порядок импорта: 01_schema → 02_triggers → 03_seed → 04_views",
+     size=9.5, color=GRAY, italic=True)
 footer(s, 9)
-notes(s, "Реализовано 15 запросов: простая выборка, соединения, агрегация с GROUP BY и HAVING, "
-         "подзапросы EXISTS/NOT EXISTS, оконная функция. Это запрос по квотам: 16 подписок "
-         "превысили девяносто процентов лимита в декабре. Вот результат выполнения.")
+notes(s, "Вот ключевой фрагмент DDL: первичный ключ, два уникальных индекса, внешний ключ на " +
+         "справочник статусов с ON DELETE RESTRICT. Рядом — та же таблица в phpMyAdmin: " +
+         "9 полей, 4 индекса. Всего в схеме 18 таблиц, скрипт идемпотентен: DROP + CREATE.")
 
 # ---------------------------------------------------------------------------
-# 10. Представления
+# 10. Запросы
 # ---------------------------------------------------------------------------
 s = slide()
-header(s, "09", "Представления (Views)", "7 представлений скрывают сложные соединения и упрощают права")
+header(s, "09", "SQL-запросы и результаты",
+       "Простой SELECT, агрегатный запрос и JOIN — с реальным выполнением")
 
-views = [
-    ("v_vendor_directory", "вендоры, продукты, подписки, менеджеры", ORANGE),
-    ("v_product_catalog", "каталог API с числом эндпоинтов", GREEN),
-    ("v_active_subscriptions", "действующие подписки и ключи", PURPLE),
-    ("v_quota_status", "лимит, расход, остаток, светофор", RED),
-    ("v_quota_breaches", "только превышения квот", RED),
-    ("v_endpoint_performance", "SLA: задержки и доля ошибок", GREEN),
-    ("v_vendor_lifecycle", "текущий статус и дни в статусе", NAVY_LIGHT),
-]
-ty = 1.62
-for name, desc, color in views:
-    rect(s, 0.7, ty, 0.12, 0.42, fill=color)
-    text(s, 0.95, ty + 0.02, 2.85, 0.35, name, size=11, color=NAVY, bold=True, font=MONO)
-    text(s, 3.85, ty + 0.03, 3.4, 0.35, desc, size=11, color=GRAY)
-    ty += 0.56
+code_box(s, 0.5, 1.45, 4.1, 1.62, """SELECT v.code, v.name, v.country_code,
+       vs.name AS status_name, v.onboarded_at
+FROM vendors v
+JOIN vendor_statuses vs
+     ON vs.status_id = v.current_status_id
+WHERE vs.code = 'active'
+ORDER BY v.name;""", size=8.4, title="Q1 · простой SELECT")
 
-code_box(s, 0.7, 5.62, 6.55, 1.2, """SELECT app_name, product_name, metric_code,
-       limit_value, used_value, usage_pct, quota_state
-FROM v_quota_status
-ORDER BY usage_pct DESC LIMIT 10;""", size=10, title="Пример использования")
+code_box(s, 0.5, 3.18, 4.1, 2.05, """SELECT v.name AS vendor_name,
+       COUNT(DISTINCT s.subscription_id) AS subs
+FROM vendors v
+LEFT JOIN api_products p ON p.vendor_id = v.vendor_id
+LEFT JOIN plans pl ON pl.product_id = p.product_id
+LEFT JOIN subscriptions s ON s.plan_id = pl.plan_id
+       AND s.status = 'active'
+GROUP BY v.vendor_id, v.name
+ORDER BY subs DESC;""", size=7.6, title="Q5 · агрегатный (GROUP BY)")
 
-rect(s, 7.6, 1.62, 5.03, 5.2, fill=LIGHT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
-text(s, 7.85, 1.75, 4.6, 0.3, "PRACTICAL VALUE", size=11, color=ORANGE, bold=True)
-bullets(s, 7.85, 2.15, 4.55, 4.5, [
-    "Одна строка SQL вместо шести соединений",
-    "Единая формула процента и «светофора»",
-    "SQL SECURITY DEFINER: аналитик видит отчёт, но не таблицы с ключами",
-    "Изменение формулы — в одном месте",
-    "Права на VIEW выданы роли api_analyst",
-], size=11.5, gap=12)
-text(s, 7.85, 6.15, 4.6, 0.5, "40 превышений квот видно сразу", size=12, color=GREEN, bold=True)
+text(s, 0.5, 5.35, 4.15, 0.28, "Q6 · JOIN СЕМИ ТАБЛИЦ → НА СКРИНШОТЕ", size=9.8, color=ORANGE, bold=True)
+rect(s, 0.5, 5.65, 4.15, 1.05, fill=LIGHT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
+text(s, 0.72, 5.78, 3.72, 0.9,
+     "16 фактов расхода по 12 подпискам выше 90 % лимита, из них 12 — за 100 %.",
+     size=10, color=TEXT, spacing=1.05)
+
+add_image_fit(s, SHOTS / "04-query-result.png", 4.85, 1.5, 8.3, 5.19)
+text(s, 4.85, 6.74, 8.3, 0.25,
+     "Результат выполнения Q6 в phpMyAdmin: 16 строк, превышение лимита выделено",
+     size=9, color=GRAY, italic=True)
 footer(s, 10)
-notes(s, "Создано семь представлений. v_quota_status соединяет факт расхода с лимитом плана и "
-         "сразу отдаёт остаток, процент и светофор. Аналитику не нужно писать пять соединений, "
-         "а права можно выдать только на представление, не открывая базовые таблицы.")
+notes(s, "Реализовано 15 запросов трёх типов: простой SELECT с фильтром, агрегатный с GROUP BY " +
+         "и JOIN семи таблиц. На скриншоте — реальное выполнение Q6: 16 фактов расхода по " +
+         "12 подпискам выше 90 % лимита, 12 из них уже за 100 %. Это готовый список для " +
+         "биллинга и поддержки.")
 
 # ---------------------------------------------------------------------------
-# 11. Права доступа
+# 11. Представления
 # ---------------------------------------------------------------------------
 s = slide()
-header(s, "10", "Распределение прав доступа", "6 ролей БД · принцип минимальных привилегий")
+header(s, "10", "Представления (Views)",
+       "7 представлений: сложные соединения и разграничение прав")
+
+view_list = [
+    ("v_vendor_directory", ORANGE),
+    ("v_product_catalog", GREEN),
+    ("v_active_subscriptions", PURPLE),
+    ("v_quota_status", RED),
+    ("v_quota_breaches", RED),
+    ("v_endpoint_performance", GREEN),
+    ("v_vendor_lifecycle", NAVY_LIGHT),
+]
+ty = 1.6
+for name, color in view_list:
+    rect(s, 0.5, ty, 0.1, 0.34, fill=color)
+    text(s, 0.72, ty + 0.03, 4.4, 0.3, name, size=10.2, color=NAVY, bold=True, font=MONO)
+    ty += 0.42
+
+code_box(s, 0.5, 4.95, 4.85, 1.35, """SELECT app_name, product_name, usage_pct, quota_state
+FROM v_quota_status
+ORDER BY usage_pct DESC LIMIT 10;""", size=8.6, title="Пример использования")
+
+text(s, 0.5, 6.42, 4.85, 0.35, "40 превышений квот видно сразу", size=11, color=GREEN, bold=True)
+
+add_image_fit(s, SHOTS / "05-view-browse.png", 5.45, 1.5, 7.55, 4.72)
+text(s, 5.45, 6.32, 7.55, 0.3,
+     "Просмотр v_quota_status: 126 строк, «светофор» состояния квоты",
+     size=9.5, color=GRAY, italic=True)
+text(s, 5.45, 6.6, 7.55, 0.3,
+     "SQL SECURITY DEFINER: аналитик читает v_*, но не базовые таблицы",
+     size=9.5, color=GRAY)
+footer(s, 11)
+notes(s, "Создано семь представлений. v_quota_status соединяет факт расхода с лимитом плана и " +
+         "сразу отдаёт остаток, процент и светофор: 40 превышений, 35 предупреждений, 51 в норме. " +
+         "Аналитику не нужно писать пять соединений, а права выдаются только на представление.")
+
+# ---------------------------------------------------------------------------
+# 12. Права доступа
+# ---------------------------------------------------------------------------
+s = slide()
+header(s, "11", "Распределение прав доступа", "6 ролей БД · принцип минимальных привилегий")
 
 data = [
     ["Роль", "Вендоры / каталог", "Ключи", "Квоты / биллинг", "Отчёты"],
@@ -609,19 +622,18 @@ bullets(s, 7.45, 5.78, 5.15, 1.5, [
     "api_analyst: api_keys → access denied",
     "api_support: не может удалить вендора",
 ], size=10.5, gap=5)
-footer(s, 11)
-notes(s, "Выделено шесть ролей. Администратор имеет полный доступ; менеджер вендоров пишет "
-         "только в каталог; поддержка получает UPDATE на отдельные колонки ключей — может "
-         "отозвать ключ, но не подменить хеш; биллинг видит тарифы и квоты, но не ключи; "
-         "аналитик — только представления; аудитор — журналы без IP. Принцип минимальных "
-         "привилегий проверяется SHOW GRANTS.")
+footer(s, 12)
+notes(s, "Выделено шесть ролей. Администратор имеет полный доступ; менеджер вендоров пишет " +
+         "только в каталог; поддержка получает UPDATE на отдельные колонки ключей — может " +
+         "отозвать ключ, но не подменить хеш; биллинг видит тарифы и квоты, но не ключи; " +
+         "аналитик — только представления; аудитор — журналы без IP.")
 
 # ---------------------------------------------------------------------------
-# 12. Итоги
+# 13. Итоги
 # ---------------------------------------------------------------------------
 s = slide()
 rect(s, 0, 0, 13.333, 0.08, fill=NAVY)
-text(s, 0.7, 0.35, 1.2, 0.4, "11", size=13, color=ORANGE, bold=True)
+text(s, 0.7, 0.35, 1.2, 0.4, "12", size=13, color=ORANGE, bold=True)
 text(s, 1.35, 0.32, 11.3, 0.6, "Итоги и развитие", size=27, color=NAVY, bold=True)
 
 done = [
@@ -642,22 +654,21 @@ for title, desc in done:
 rect(s, 7.9, 1.35, 4.73, 4.6, fill=LIGHT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
 text(s, 8.15, 1.5, 4.2, 0.3, "ДАЛЬНЕЙШЕЕ РАЗВИТИЕ", size=11, color=ORANGE, bold=True)
 bullets(s, 8.15, 1.9, 4.25, 3.9, [
-    "Партиционирование request_logs по месяцам",
+    "Партиционирование журнала по месяцам",
     "ETL-пересчёт квот из журнала вызовов",
     "Модуль счетов и платежей",
-    "PostgreSQL + Row-Level Security для изоляции вендоров",
+    "PostgreSQL + RLS для изоляции вендоров",
     "Экспорт SLA-отчётов и дашборды",
 ], size=11.5, gap=10)
 
 rect(s, 0.7, 5.55, 6.6, 0.9, fill=NAVY, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.08)
 text(s, 0.95, 5.72, 6.1, 0.55, "Готово к защите: SQL, отчёт, презентация", size=15, color=WHITE, bold=True)
 text(s, 0.7, 6.62, 11.9, 0.32, "Спасибо за внимание! Готов ответить на вопросы.", size=13, color=GRAY)
-footer(s, 12)
-notes(s, "В результате разработана база из 18 таблиц в третьей нормальной форме, с семью "
-         "представлениями, двумя триггерами контроля квот, пятнадцатью запросами и шестью "
-         "ролями. Автоматически проверено, что скрипты исполняются и запросы возвращают "
-         "ожидаемые результаты. Развитие: партиционирование журнала, ETL-пересчёт квот, "
-         "модуль счетов. Спасибо за внимание!")
+footer(s, 13)
+notes(s, "В результате разработана база из 18 таблиц в третьей нормальной форме, с семью " +
+         "представлениями, двумя триггерами контроля квот, пятнадцатью запросами и шестью " +
+         "ролями. Развитие: партиционирование журнала, ETL-пересчёт квот, модуль счетов. " +
+         "Спасибо за внимание!")
 
 prs.save(OUT)
 print(f"OK: {OUT} ({OUT.stat().st_size // 1024} KB)")
