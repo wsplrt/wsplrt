@@ -1,0 +1,187 @@
+@import url(font/42.ttf);
+
+html {
+    scroll-behavior: smooth;
+}
+
+.Body {
+    font-family: "F42";
+    font-size: large;
+    background-image: url(background.png);
+    min-width: 600px;
+    background-repeat: no-repeat;
+    background-size: 1600px auto;
+    color: #ffd300;
+    margin: 0;
+}
+
+
+
+.navHeader {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+
+}
+
+.listMain {
+    display: flex;
+    justify-content: space-around;
+    list-style-type: none;
+    margin: 0;
+    padding: 10px;
+}
+
+.itemMenu {
+    border: 1px solid #ffd300;
+    border-radius: 10px;
+    padding: 5px;
+}
+
+.itemMenu:hover {
+    border: 1px solid #b79800;
+}
+
+#btnAllForSite {
+    display: inline-block;
+    padding: 8px 16px;
+    background: rgba(0, 0, 0, 0.467);
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    position: relative;
+}
+
+#menuAllForSite {
+    position: fixed;
+    display: none;
+    padding: 4px 0;
+    min-width: 120px;
+    z-index: 9;
+    background-color: rgba(0, 0, 0, 0.5);
+    border: 0.1px solid #ffd300;
+    backdrop-filter: blur(20px);
+    border-radius: 15px;
+}
+
+#menuAllForSite a {
+    display: block;
+    padding: 6px 12px;
+    text-decoration: none;
+
+    color: #ffd300;
+}
+
+#menuAllForSite a:hover {
+    background: rgba(128, 128, 128, 0.281);
+    border-radius: 5px;
+}
+
+#hero {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 60vh;
+    padding: 40px 20px;
+}
+
+.heroBox {
+    margin: 0 auto;
+    padding-left: 1%;
+    padding-right: 1%;
+    text-align: center;
+    color: #ffd300;
+    border: 0.1px solid #ffd300;
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+    width: 600px;
+    height: 240px;
+    animation: slideIn 1s forwards;
+}
+
+@keyframes slideIn {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    50% {
+        transform: translateX(50%);
+    }
+}
+
+.contentBox {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 20px;
+    border: 0.1px solid #ffd300;
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+    scroll-margin-top: 100px;
+}
+
+.contentBox h2 {
+    text-align: center;
+    margin-top: 0;
+}
+
+.tablepaddle {
+    margin: auto;
+    padding: 2%;
+}
+
+.table {
+    border-collapse: collapse;
+    border: 1px solid #ffd300;
+    padding: 0%;
+    text-align: center;
+    width: 100%;
+    color: #ffd300;
+}
+
+.table th {
+    border: 1px solid #ffd300;
+    border-collapse: collapse;
+    padding: 8px;
+}
+
+.table td {
+    border: 1px solid #ffd300;
+    border-collapse: collapse;
+    padding: 8px;
+}
+
+.subscribe {
+    backdrop-filter: blur(12px);
+    margin: 0% 40%;
+    padding: none;
+    border: 1px solid #ffd300;
+    border-radius: 12px;
+    margin: 0%;
+    width: 99%;
+    position: auto;
+}
+
+.subscribeformpadding{
+    padding: 1%;
+   
+}
+
+.subscribeformpadding input{
+    border: 1px solid #ffd300;
+    backdrop-filter: blur(12px);
+    background-color: #0000;
+    border-radius: 5px;
+    
+}
+.subscribeformpadding input:focus {
+    outline: 1px solid #b79800;
+}
+
+.subscribebutton{
+    font-family: "F42";
+    font-size: large;
+    color: #ffd300;
+    padding: 3px;
+
+}
+
