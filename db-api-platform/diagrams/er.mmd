@@ -1,0 +1,187 @@
+erDiagram
+    vendor_statuses ||--o{ vendors : "FK"
+    roles ||--o{ users : "FK"
+    vendors ||--o{ vendor_managers : "FK"
+    users ||--o{ vendor_managers : "FK"
+    vendors ||--o{ vendor_status_history : "FK"
+    vendor_statuses ||--o{ vendor_status_history : "FK"
+    users ||--o{ vendor_status_history : "FK"
+    vendors ||--o{ vendor_reviews : "FK"
+    users ||--o{ vendor_reviews : "FK"
+    vendors ||--o{ api_products : "FK"
+    api_products ||--o{ api_endpoints : "FK"
+    api_products ||--o{ plans : "FK"
+    plans ||--o{ plan_quotas : "FK"
+    metrics ||--o{ plan_quotas : "FK"
+    consumer_apps ||--o{ subscriptions : "FK"
+    plans ||--o{ subscriptions : "FK"
+    subscriptions ||--o{ api_keys : "FK"
+    subscriptions ||--o{ quota_usage : "FK"
+    plan_quotas ||--o{ quota_usage : "FK"
+    subscriptions ||--o{ quota_alerts : "FK"
+    plan_quotas ||--o{ quota_alerts : "FK"
+    api_keys ||--o{ request_logs : "FK"
+    api_endpoints ||--o{ request_logs : "FK"
+    roles {
+        tinyint role_id PK
+        varchar_32_ code
+        varchar_80_ name
+        varchar_255_ description
+        tinyint_1_ is_internal
+    }
+    vendor_statuses {
+        tinyint status_id PK
+        varchar_32_ code
+        varchar_80_ name
+        varchar_255_ description
+        tinyint_1_ is_terminal
+        smallint sort_order
+    }
+    metrics {
+        tinyint metric_id PK
+        varchar_32_ code
+        varchar_80_ name
+        varchar_16_ unit
+    }
+    vendors {
+        int vendor_id PK
+        varchar_32_ code
+        varchar_120_ name
+        varchar_160_ legal_name
+        char_2_ country_code
+        varchar_160_ website
+        varchar_120_ contact_email
+        tinyint current_status_id FK
+        date onboarded_at
+        datetime created_at
+        datetime updated_at
+    }
+    users {
+        int user_id PK
+        varchar_120_ email
+        varchar_120_ full_name
+        varchar_255_ password_hash
+        tinyint role_id FK
+        tinyint_1_ is_active
+        datetime created_at
+    }
+    vendor_managers {
+        int vendor_id PK
+        int user_id PK
+        date appointed_at
+        tinyint_1_ is_primary
+    }
+    vendor_status_history {
+        bigint history_id PK
+        int vendor_id FK
+        tinyint from_status_id FK
+        tinyint to_status_id FK
+        int changed_by FK
+        datetime changed_at
+        varchar_255_ reason
+    }
+    vendor_reviews {
+        int review_id PK
+        int vendor_id FK
+        int reviewer_id FK
+        enum decision
+        varchar_500_ comments
+        datetime reviewed_at
+    }
+    api_products {
+        int product_id PK
+        int vendor_id FK
+        varchar_32_ code
+        varchar_120_ name
+        varchar_16_ version
+        varchar_48_ category
+        text description
+        tinyint_1_ is_public
+        datetime published_at
+        datetime retired_at
+        datetime created_at
+    }
+    api_endpoints {
+        int endpoint_id PK
+        int product_id FK
+        enum http_method
+        varchar_160_ path
+        varchar_200_ summary
+        tinyint_1_ is_deprecated
+    }
+    plans {
+        int plan_id PK
+        int product_id FK
+        varchar_32_ code
+        varchar_80_ name
+        decimal_10__2_ monthly_price
+        char_3_ currency
+        int rate_limit_per_sec
+        tinyint_1_ is_active
+    }
+    plan_quotas {
+        int quota_id PK
+        int plan_id FK
+        tinyint metric_id FK
+        enum quota_period
+        bigint limit_value
+        decimal_10__4_ overage_price
+    }
+    consumer_apps {
+        int app_id PK
+        varchar_120_ name
+        varchar_120_ owner_email
+        varchar_120_ company
+        enum status
+        datetime created_at
+    }
+    subscriptions {
+        int subscription_id PK
+        int app_id FK
+        int plan_id FK
+        enum status
+        date starts_on
+        date ends_on
+        datetime created_at
+    }
+    api_keys {
+        int key_id PK
+        int subscription_id FK
+        varchar_12_ key_prefix
+        char_64_ key_hash
+        varchar_60_ label
+        tinyint_1_ is_active
+        datetime expires_at
+        datetime last_used_at
+        datetime created_at
+        datetime revoked_at
+    }
+    quota_usage {
+        bigint usage_id PK
+        int subscription_id FK
+        int quota_id FK
+        date period_start
+        bigint used_value
+        datetime updated_at
+    }
+    quota_alerts {
+        bigint alert_id PK
+        int subscription_id FK
+        int quota_id FK
+        date period_start
+        tinyint threshold_pct
+        bigint usage_value
+        datetime triggered_at
+        tinyint_1_ is_resolved
+    }
+    request_logs {
+        bigint log_id PK
+        int api_key_id FK
+        int endpoint_id FK
+        datetime_3_ requested_at
+        smallint status_code
+        smallint latency_ms
+        int request_bytes
+        int response_bytes
+        varchar_45_ client_ip
+    }

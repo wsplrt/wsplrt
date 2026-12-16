@@ -1,0 +1,1478 @@
+{
+  "stats": {
+    "roles": 6,
+    "vendor_statuses": 6,
+    "metrics": 4,
+    "vendors": 9,
+    "users": 10,
+    "vendor_managers": 13,
+    "vendor_status_history": 30,
+    "vendor_reviews": 12,
+    "api_products": 14,
+    "api_endpoints": 43,
+    "plans": 28,
+    "plan_quotas": 56,
+    "consumer_apps": 12,
+    "subscriptions": 26,
+    "api_keys": 28,
+    "quota_usage": 126,
+    "quota_alerts": 75,
+    "request_logs": 900
+  },
+  "queries": {
+    "Q1": {
+      "title": "Простая выборка с WHERE и ORDER BY: действующие (accepted) вендоры платформы",
+      "columns": [
+        "vendor_code",
+        "vendor_name",
+        "country_code",
+        "status_name",
+        "onboarded_at"
+      ],
+      "rows": [
+        [
+          "ARCPAY",
+          "Arctic Payments",
+          "EE",
+          "Активен",
+          "2024-05-22"
+        ],
+        [
+          "HMD",
+          "Helsinki Mobility Data",
+          "FI",
+          "Активен",
+          "2024-03-18"
+        ],
+        [
+          "MEDSCAN",
+          "MedScan Imaging",
+          "DE",
+          "Активен",
+          "2024-09-09"
+        ],
+        [
+          "NWX",
+          "NordWeather Analytics",
+          "FI",
+          "Активен",
+          "2024-02-05"
+        ],
+        [
+          "TALKTEL",
+          "TalkTel Messaging",
+          "PL",
+          "Активен",
+          "2024-11-14"
+        ]
+      ],
+      "row_count": 5
+    },
+    "Q2": {
+      "title": "Каталог API: JOIN пяти таблиц + LEFT JOIN и подсчёт эндпоинтов",
+      "columns": [
+        "product_code",
+        "product_name",
+        "version",
+        "category",
+        "vendor_name",
+        "vendor_status",
+        "is_public",
+        "endpoints"
+      ],
+      "rows": [
+        [
+          "NWX-CLIMATE",
+          "Historical Climate API",
+          "v1",
+          "climate",
+          "NordWeather Analytics",
+          "active",
+          1,
+          2
+        ],
+        [
+          "GRID-USAGE",
+          "Grid Consumption API",
+          "v1",
+          "energy",
+          "GreenGrid Energy",
+          "review",
+          0,
+          3
+        ],
+        [
+          "ARCPAY-FXRATES",
+          "FX Rates API",
+          "v1",
+          "finance",
+          "Arctic Payments",
+          "active",
+          1,
+          3
+        ],
+        [
+          "MEDSCAN-DICOM",
+          "DICOM Gateway API",
+          "v1",
+          "healthcare",
+          "MedScan Imaging",
+          "active",
+          1,
+          3
+        ],
+        [
+          "SIBLOG-SHIP",
+          "Shipment Tracking API",
+          "v1",
+          "logistics",
+          "Siberia Logistics API",
+          "suspended",
+          1,
+          3
+        ],
+        [
+          "SIBLOG-SLOTS",
+          "Warehouse Slots API",
+          "v1",
+          "logistics",
+          "Siberia Logistics API",
+          "suspended",
+          1,
+          3
+        ],
+        [
+          "OLDFEED-QUOTES",
+          "Market Quotes API",
+          "v1",
+          "market-data",
+          "OldFeed Market Data",
+          "deprecated",
+          0,
+          3
+        ]
+      ],
+      "row_count": 14
+    },
+    "Q3": {
+      "title": "Топ-5 продуктов по количеству вызовов (агрегация + JOIN журнала)",
+      "columns": [
+        "product_name",
+        "vendor_name",
+        "calls",
+        "avg_latency_ms"
+      ],
+      "rows": [
+        [
+          "Transit Realtime API",
+          "Helsinki Mobility Data",
+          139,
+          172.0
+        ],
+        [
+          "Weather Forecast API",
+          "NordWeather Analytics",
+          124,
+          168.0
+        ],
+        [
+          "Historical Climate API",
+          "NordWeather Analytics",
+          109,
+          113.6
+        ],
+        [
+          "DICOM Gateway API",
+          "MedScan Imaging",
+          85,
+          191.1
+        ],
+        [
+          "Journey Planner API",
+          "Helsinki Mobility Data",
+          73,
+          160.1
+        ]
+      ],
+      "row_count": 5
+    },
+    "Q4": {
+      "title": "Распределение подписок по статусам + MRR (GROUP BY / HAVING)",
+      "columns": [
+        "status",
+        "subscriptions",
+        "mrr_eur",
+        "avg_plan_price"
+      ],
+      "rows": [
+        [
+          "active",
+          18,
+          2021.0,
+          112.28
+        ],
+        [
+          "trial",
+          3,
+          0.0,
+          0.0
+        ],
+        [
+          "suspended",
+          2,
+          189.0,
+          94.5
+        ],
+        [
+          "expired",
+          2,
+          89.0,
+          44.5
+        ]
+      ],
+      "row_count": 4
+    },
+    "Q5": {
+      "title": "Все вендоры и число их активных подписок (LEFT JOIN, в т.ч. 0)",
+      "columns": [
+        "vendor_name",
+        "vendor_status",
+        "products",
+        "active_subscriptions"
+      ],
+      "rows": [
+        [
+          "NordWeather Analytics",
+          "active",
+          3,
+          7
+        ],
+        [
+          "Helsinki Mobility Data",
+          "active",
+          2,
+          5
+        ],
+        [
+          "Arctic Payments",
+          "active",
+          3,
+          4
+        ],
+        [
+          "MedScan Imaging",
+          "active",
+          1,
+          2
+        ],
+        [
+          "GreenGrid Energy",
+          "review",
+          1,
+          0
+        ],
+        [
+          "Legacy Maps Service",
+          "archived",
+          0,
+          0
+        ],
+        [
+          "OldFeed Market Data",
+          "deprecated",
+          1,
+          0
+        ]
+      ],
+      "row_count": 9
+    },
+    "Q6": {
+      "title": "Квоты декабря 2026: расход выше 90 % лимита",
+      "columns": [
+        "app_name",
+        "product_name",
+        "metric_code",
+        "period_start",
+        "limit_value",
+        "used_value",
+        "usage_pct"
+      ],
+      "rows": [
+        [
+          "Aurora Dashboard",
+          "Weather Forecast API",
+          "bandwidth_mb",
+          "2026-12-01",
+          5000,
+          6200,
+          124.0
+        ],
+        [
+          "FleetOps",
+          "Warehouse Slots API",
+          "requests",
+          "2026-12-01",
+          10000,
+          12400,
+          124.0
+        ],
+        [
+          "PayLink Checkout",
+          "Account Information API",
+          "requests",
+          "2026-12-01",
+          500000,
+          620000,
+          124.0
+        ],
+        [
+          "Radiology Portal",
+          "DICOM Gateway API",
+          "requests",
+          "2026-12-01",
+          500000,
+          620000,
+          124.0
+        ],
+        [
+          "RouteWise",
+          "Journey Planner API",
+          "bandwidth_mb",
+          "2026-12-01",
+          250000,
+          310000,
+          124.0
+        ],
+        [
+          "ColdChain Monitor",
+          "Shipment Tracking API",
+          "bandwidth_mb",
+          "2026-12-01",
+          250000,
+          275000,
+          110.0
+        ],
+        [
+          "SmsNotify",
+          "SMS Gateway API",
+          "bandwidth_mb",
+          "2026-12-01",
+          5000,
+          5500,
+          110.0
+        ]
+      ],
+      "row_count": 16
+    },
+    "Q7": {
+      "title": "API-ключи действующих подписок (JOIN трёх таблиц)",
+      "columns": [
+        "key_id",
+        "key_prefix",
+        "app_name",
+        "product_name",
+        "subscription_status",
+        "is_active",
+        "last_used_at"
+      ],
+      "rows": [
+        [
+          1,
+          "ak_live_0001",
+          "Aurora Dashboard",
+          "Weather Forecast API",
+          "active",
+          1,
+          "2026-12-15 21:58:00"
+        ],
+        [
+          2,
+          "ak_live_0002",
+          "Aurora Dashboard",
+          "Weather Forecast API",
+          "active",
+          1,
+          "2026-12-15 21:51:00"
+        ],
+        [
+          3,
+          "ak_live_0003",
+          "Aurora Dashboard",
+          "Weather Forecast API",
+          "active",
+          0,
+          null
+        ],
+        [
+          23,
+          "ak_test_0023",
+          "Aurora Dashboard",
+          "Transit Realtime API",
+          "trial",
+          1,
+          "2026-12-15 19:24:00"
+        ],
+        [
+          18,
+          "ak_live_0018",
+          "CityPulse",
+          "Journey Planner API",
+          "active",
+          1,
+          "2026-12-15 19:59:00"
+        ],
+        [
+          19,
+          "ak_live_0019",
+          "CityPulse",
+          "Weather Forecast API",
+          "active",
+          1,
+          "2026-12-15 19:52:00"
+        ],
+        [
+          17,
+          "ak_test_0017",
+          "FleetOps",
+          "Warehouse Slots API",
+          "trial",
+          1,
+          "2026-12-15 20:06:00"
+        ]
+      ],
+      "row_count": 20
+    },
+    "Q8": {
+      "title": "Нагрузка по дням декабря 2026 (DATE + GROUP BY)",
+      "columns": [
+        "log_date",
+        "calls",
+        "errors",
+        "avg_latency_ms",
+        "traffic_bytes"
+      ],
+      "rows": [
+        [
+          "2026-12-01",
+          66,
+          10,
+          165.4,
+          705197
+        ],
+        [
+          "2026-12-02",
+          48,
+          3,
+          130.2,
+          653742
+        ],
+        [
+          "2026-12-03",
+          65,
+          12,
+          260.8,
+          717283
+        ],
+        [
+          "2026-12-04",
+          88,
+          12,
+          121.6,
+          1065185
+        ],
+        [
+          "2026-12-05",
+          61,
+          3,
+          115.0,
+          748013
+        ],
+        [
+          "2026-12-06",
+          58,
+          2,
+          127.4,
+          789916
+        ],
+        [
+          "2026-12-07",
+          60,
+          7,
+          113.2,
+          629724
+        ]
+      ],
+      "row_count": 15
+    },
+    "Q9": {
+      "title": "История жизненного цикла вендоров (два JOIN на справочник статусов)",
+      "columns": [
+        "vendor_name",
+        "from_status",
+        "to_status",
+        "changed_by",
+        "changed_at",
+        "reason"
+      ],
+      "rows": [
+        [
+          "Legacy Maps Service",
+          "—",
+          "Черновик",
+          "Дмитрий Орлов",
+          "2019-05-20 09:00:00",
+          "Регистрация вендора"
+        ],
+        [
+          "Legacy Maps Service",
+          "Черновик",
+          "На проверке",
+          "Дмитрий Орлов",
+          "2019-06-01 10:10:00",
+          "Документы поданы на аккредитацию"
+        ],
+        [
+          "Legacy Maps Service",
+          "На проверке",
+          "Активен",
+          "Дмитрий Орлов",
+          "2019-06-20 11:30:00",
+          "Аккредитация пройдена"
+        ],
+        [
+          "OldFeed Market Data",
+          "—",
+          "Черновик",
+          "Ирина Смирнова",
+          "2021-03-01 09:00:00",
+          "Регистрация вендора"
+        ],
+        [
+          "OldFeed Market Data",
+          "Черновик",
+          "На проверке",
+          "Ирина Смирнова",
+          "2021-03-15 10:30:00",
+          "Документы поданы на аккредитацию"
+        ],
+        [
+          "OldFeed Market Data",
+          "На проверке",
+          "Активен",
+          "Ирина Смирнова",
+          "2021-04-01 12:00:00",
+          "Аккредитация пройдена"
+        ],
+        [
+          "NordWeather Analytics",
+          "—",
+          "Черновик",
+          "Егор Морозов",
+          "2024-01-15 10:15:00",
+          "Регистрация вендора"
+        ]
+      ],
+      "row_count": 30
+    },
+    "Q10": {
+      "title": "Вендоры, у которых были приостановка / вывод / архив (EXISTS)",
+      "columns": [
+        "vendor_name",
+        "current_status",
+        "lifecycle_events"
+      ],
+      "rows": [
+        [
+          "Legacy Maps Service",
+          "Архив",
+          2
+        ],
+        [
+          "OldFeed Market Data",
+          "Выводится из эксплуатации",
+          1
+        ],
+        [
+          "Siberia Logistics API",
+          "Приостановлен",
+          1
+        ]
+      ],
+      "row_count": 3
+    },
+    "Q11": {
+      "title": "Продукты без вызовов в декабре 2026 (NOT EXISTS) — кандидаты на вывод из эксплуатации",
+      "columns": [
+        "product_code",
+        "product_name",
+        "vendor_name",
+        "is_public"
+      ],
+      "rows": [
+        [
+          "OLDFEED-QUOTES",
+          "Market Quotes API",
+          "OldFeed Market Data",
+          0
+        ]
+      ],
+      "row_count": 1
+    },
+    "Q12": {
+      "title": "Эндпоинты с ошибками (агрегация + HAVING + LIMIT)",
+      "columns": [
+        "product_name",
+        "http_method",
+        "path",
+        "calls",
+        "errors",
+        "error_rate_pct",
+        "avg_latency_ms"
+      ],
+      "rows": [
+        [
+          "Payments Initiation API",
+          "GET",
+          "/v3/payments/{paymentId}",
+          9,
+          3,
+          33.33,
+          325.2
+        ],
+        [
+          "SMS Gateway API",
+          "POST",
+          "/v1/senders",
+          9,
+          3,
+          33.33,
+          115.2
+        ],
+        [
+          "Account Information API",
+          "GET",
+          "/v2/accounts/{accountId}/transactions",
+          18,
+          5,
+          27.78,
+          175.2
+        ],
+        [
+          "Account Information API",
+          "GET",
+          "/v2/accounts/{accountId}",
+          11,
+          3,
+          27.27,
+          124.0
+        ],
+        [
+          "Payments Initiation API",
+          "POST",
+          "/v3/payments",
+          8,
+          2,
+          25.0,
+          283.0
+        ],
+        [
+          "Journey Planner API",
+          "GET",
+          "/v2/disruptions",
+          23,
+          5,
+          21.74,
+          130.0
+        ],
+        [
+          "Weather Forecast API",
+          "GET",
+          "/v2/locations",
+          33,
+          7,
+          21.21,
+          162.7
+        ]
+      ],
+      "row_count": 10
+    },
+    "Q13": {
+      "title": "Оконная функция: два самых популярных продукта каждого вендора (MySQL 8.0 / MariaDB 10.2+)",
+      "columns": [
+        "vendor_name",
+        "product_name",
+        "calls",
+        "rn"
+      ],
+      "rows": [
+        [
+          "Arctic Payments",
+          "FX Rates API",
+          69,
+          1
+        ],
+        [
+          "Arctic Payments",
+          "Account Information API",
+          48,
+          2
+        ],
+        [
+          "GreenGrid Energy",
+          "Grid Consumption API",
+          41,
+          1
+        ],
+        [
+          "Helsinki Mobility Data",
+          "Transit Realtime API",
+          139,
+          1
+        ],
+        [
+          "Helsinki Mobility Data",
+          "Journey Planner API",
+          73,
+          2
+        ],
+        [
+          "MedScan Imaging",
+          "DICOM Gateway API",
+          85,
+          1
+        ],
+        [
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          124,
+          1
+        ]
+      ],
+      "row_count": 11
+    },
+    "Q14": {
+      "title": "Сверка агрегата квоты «requests» за декабрь с журналом вызовов. Журнал request_logs хранит выборочное окно (15 дней, ~900 строк), поэтому запрос показывает, какая доля потребления подтверждена детальными логами (контроль полноты телеметрии).",
+      "columns": [
+        "subscription_id",
+        "app_name",
+        "quota_used",
+        "logs_count",
+        "logs_coverage_pct"
+      ],
+      "rows": [
+        [
+          6,
+          "PayLink Checkout",
+          620000,
+          48,
+          0.008
+        ],
+        [
+          10,
+          "Radiology Portal",
+          620000,
+          39,
+          0.006
+        ],
+        [
+          3,
+          "RouteWise",
+          480000,
+          35,
+          0.007
+        ],
+        [
+          8,
+          "ColdChain Monitor",
+          450000,
+          37,
+          0.008
+        ],
+        [
+          19,
+          "PayLink Checkout",
+          415000,
+          38,
+          0.009
+        ],
+        [
+          23,
+          "QuantDesk",
+          355000,
+          32,
+          0.009
+        ],
+        [
+          24,
+          "FleetOps",
+          290000,
+          41,
+          0.014
+        ]
+      ],
+      "row_count": 10
+    },
+    "Q15": {
+      "title": "Выручка (MRR) по вендорам от платных активных подписок",
+      "columns": [
+        "vendor_name",
+        "paid_subscriptions",
+        "mrr_eur"
+      ],
+      "rows": [
+        [
+          "MedScan Imaging",
+          2,
+          698.0
+        ],
+        [
+          "Arctic Payments",
+          3,
+          647.0
+        ],
+        [
+          "Helsinki Mobility Data",
+          2,
+          398.0
+        ],
+        [
+          "NordWeather Analytics",
+          2,
+          278.0
+        ]
+      ],
+      "row_count": 4
+    }
+  },
+  "views": {
+    "v_vendor_directory": {
+      "columns": [
+        "vendor_id",
+        "vendor_code",
+        "vendor_name",
+        "country_code",
+        "status_code",
+        "status_name",
+        "onboarded_at",
+        "products_total",
+        "products_public",
+        "active_subscriptions",
+        "managers"
+      ],
+      "rows": [
+        [
+          1,
+          "NWX",
+          "NordWeather Analytics",
+          "FI",
+          "active",
+          "Активен",
+          "2024-02-05",
+          3,
+          3,
+          7,
+          "Егор Морозов, Дмитрий Орлов, Татьяна Гусева"
+        ],
+        [
+          2,
+          "HMD",
+          "Helsinki Mobility Data",
+          "FI",
+          "active",
+          "Активен",
+          "2024-03-18",
+          2,
+          2,
+          5,
+          "Дмитрий Орлов"
+        ],
+        [
+          3,
+          "ARCPAY",
+          "Arctic Payments",
+          "EE",
+          "active",
+          "Активен",
+          "2024-05-22",
+          3,
+          3,
+          4,
+          "Егор Морозов, Ирина Смирнова, Татьяна Гусева"
+        ],
+        [
+          4,
+          "SIBLOG",
+          "Siberia Logistics API",
+          "RU",
+          "suspended",
+          "Приостановлен",
+          "2024-07-01",
+          2,
+          2,
+          0,
+          "Ирина Смирнова"
+        ],
+        [
+          5,
+          "MEDSCAN",
+          "MedScan Imaging",
+          "DE",
+          "active",
+          "Активен",
+          "2024-09-09",
+          1,
+          1,
+          2,
+          "Дмитрий Орлов"
+        ]
+      ],
+      "row_count": 9
+    },
+    "v_product_catalog": {
+      "columns": [
+        "product_id",
+        "product_code",
+        "product_name",
+        "version",
+        "category",
+        "vendor_id",
+        "vendor_name",
+        "vendor_status",
+        "is_public",
+        "published_at",
+        "endpoints_total",
+        "active_plans",
+        "min_monthly_price"
+      ],
+      "rows": [
+        [
+          1,
+          "NWX-FORECAST",
+          "Weather Forecast API",
+          "v2",
+          "weather",
+          1,
+          "NordWeather Analytics",
+          "active",
+          1,
+          "2024-02-10 12:00:00",
+          4,
+          2,
+          0.0
+        ],
+        [
+          2,
+          "NWX-ALERTS",
+          "Weather Alerts API",
+          "v1",
+          "weather",
+          1,
+          "NordWeather Analytics",
+          "active",
+          1,
+          "2024-04-02 12:00:00",
+          3,
+          2,
+          0.0
+        ],
+        [
+          3,
+          "NWX-CLIMATE",
+          "Historical Climate API",
+          "v1",
+          "climate",
+          1,
+          "NordWeather Analytics",
+          "active",
+          1,
+          "2024-06-15 12:00:00",
+          2,
+          2,
+          0.0
+        ],
+        [
+          4,
+          "HMD-TRANSIT",
+          "Transit Realtime API",
+          "v1",
+          "mobility",
+          2,
+          "Helsinki Mobility Data",
+          "active",
+          1,
+          "2024-03-25 12:00:00",
+          3,
+          2,
+          0.0
+        ],
+        [
+          5,
+          "HMD-JOURNEY",
+          "Journey Planner API",
+          "v2",
+          "mobility",
+          2,
+          "Helsinki Mobility Data",
+          "active",
+          1,
+          "2024-05-06 12:00:00",
+          3,
+          2,
+          0.0
+        ]
+      ],
+      "row_count": 14
+    },
+    "v_active_subscriptions": {
+      "columns": [
+        "subscription_id",
+        "app_id",
+        "app_name",
+        "company",
+        "vendor_name",
+        "product_name",
+        "version",
+        "plan_id",
+        "plan_name",
+        "monthly_price",
+        "rate_limit_per_sec",
+        "status",
+        "starts_on",
+        "ends_on",
+        "active_keys"
+      ],
+      "rows": [
+        [
+          1,
+          1,
+          "Aurora Dashboard",
+          "Nordic Insights Oy",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "v2",
+          1,
+          "Free",
+          0.0,
+          5,
+          "active",
+          "2025-03-01",
+          null,
+          1
+        ],
+        [
+          2,
+          1,
+          "Aurora Dashboard",
+          "Nordic Insights Oy",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "v2",
+          2,
+          "Business",
+          149.0,
+          50,
+          "active",
+          "2025-06-15",
+          null,
+          1
+        ],
+        [
+          3,
+          2,
+          "RouteWise",
+          "RouteWise Ltd",
+          "Helsinki Mobility Data",
+          "Journey Planner API",
+          "v2",
+          10,
+          "Business",
+          219.0,
+          50,
+          "active",
+          "2026-01-10",
+          null,
+          1
+        ],
+        [
+          4,
+          2,
+          "RouteWise",
+          "RouteWise Ltd",
+          "Helsinki Mobility Data",
+          "Transit Realtime API",
+          "v1",
+          7,
+          "Free",
+          0.0,
+          5,
+          "active",
+          "2025-11-05",
+          null,
+          1
+        ],
+        [
+          5,
+          3,
+          "PayLink Checkout",
+          "PayLink AB",
+          "Arctic Payments",
+          "Payments Initiation API",
+          "v3",
+          12,
+          "Business",
+          299.0,
+          50,
+          "active",
+          "2025-09-01",
+          null,
+          1
+        ]
+      ],
+      "row_count": 21
+    },
+    "v_quota_status": {
+      "columns": [
+        "usage_id",
+        "subscription_id",
+        "app_name",
+        "vendor_name",
+        "product_name",
+        "plan_name",
+        "metric_code",
+        "metric_name",
+        "unit",
+        "quota_period",
+        "period_start",
+        "limit_value",
+        "used_value",
+        "remaining_value",
+        "usage_pct",
+        "quota_state"
+      ],
+      "rows": [
+        [
+          1,
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "requests",
+          "Количество запросов",
+          "шт.",
+          "month",
+          "2026-10-01",
+          10000,
+          8300,
+          1700,
+          83.0,
+          "warning"
+        ],
+        [
+          2,
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "bandwidth_mb",
+          "Трафик ответов",
+          "МБ",
+          "month",
+          "2026-10-01",
+          5000,
+          5350,
+          0,
+          107.0,
+          "exceeded"
+        ],
+        [
+          3,
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "requests",
+          "Количество запросов",
+          "шт.",
+          "month",
+          "2026-11-01",
+          10000,
+          10700,
+          0,
+          107.0,
+          "exceeded"
+        ],
+        [
+          4,
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "bandwidth_mb",
+          "Трафик ответов",
+          "МБ",
+          "month",
+          "2026-11-01",
+          5000,
+          4800,
+          200,
+          96.0,
+          "warning"
+        ],
+        [
+          5,
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "requests",
+          "Количество запросов",
+          "шт.",
+          "month",
+          "2026-12-01",
+          10000,
+          9600,
+          400,
+          96.0,
+          "warning"
+        ]
+      ],
+      "row_count": 126
+    },
+    "v_quota_breaches": {
+      "columns": [
+        "subscription_id",
+        "app_name",
+        "vendor_name",
+        "product_name",
+        "plan_name",
+        "metric_code",
+        "period_start",
+        "limit_value",
+        "used_value",
+        "usage_pct"
+      ],
+      "rows": [
+        [
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "bandwidth_mb",
+          "2026-10-01",
+          5000,
+          5350,
+          107.0
+        ],
+        [
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "requests",
+          "2026-11-01",
+          10000,
+          10700,
+          107.0
+        ],
+        [
+          1,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Free",
+          "bandwidth_mb",
+          "2026-12-01",
+          5000,
+          6200,
+          124.0
+        ],
+        [
+          2,
+          "Aurora Dashboard",
+          "NordWeather Analytics",
+          "Weather Forecast API",
+          "Business",
+          "requests",
+          "2026-10-01",
+          500000,
+          620000,
+          124.0
+        ],
+        [
+          3,
+          "RouteWise",
+          "Helsinki Mobility Data",
+          "Journey Planner API",
+          "Business",
+          "bandwidth_mb",
+          "2026-10-01",
+          250000,
+          267500,
+          107.0
+        ]
+      ],
+      "row_count": 40
+    },
+    "v_endpoint_performance": {
+      "columns": [
+        "product_id",
+        "product_name",
+        "endpoint_id",
+        "http_method",
+        "path",
+        "calls",
+        "avg_latency_ms",
+        "max_latency_ms",
+        "error_rate_pct",
+        "response_bytes_total"
+      ],
+      "rows": [
+        [
+          1,
+          "Weather Forecast API",
+          1,
+          "GET",
+          "/v2/forecast",
+          34,
+          212.1,
+          2497,
+          5.88,
+          466560
+        ],
+        [
+          1,
+          "Weather Forecast API",
+          2,
+          "GET",
+          "/v2/forecast/hourly",
+          24,
+          111.8,
+          239,
+          4.17,
+          311202
+        ],
+        [
+          1,
+          "Weather Forecast API",
+          3,
+          "GET",
+          "/v2/locations/{locationId}",
+          33,
+          168.8,
+          1143,
+          12.12,
+          421420
+        ],
+        [
+          1,
+          "Weather Forecast API",
+          4,
+          "GET",
+          "/v2/locations",
+          33,
+          162.7,
+          1258,
+          21.21,
+          407997
+        ],
+        [
+          2,
+          "Weather Alerts API",
+          5,
+          "GET",
+          "/v1/alerts",
+          12,
+          150.5,
+          229,
+          0.0,
+          181673
+        ]
+      ],
+      "row_count": 40
+    },
+    "v_vendor_lifecycle": {
+      "columns": [
+        "vendor_id",
+        "vendor_code",
+        "vendor_name",
+        "status_code",
+        "status_name",
+        "is_terminal",
+        "status_since",
+        "days_in_status",
+        "changed_by_name",
+        "last_transition_reason"
+      ],
+      "rows": [
+        [
+          1,
+          "NWX",
+          "NordWeather Analytics",
+          "active",
+          "Активен",
+          0,
+          "2024-02-05 14:05:00",
+          1045,
+          "Егор Морозов",
+          "Аккредитация пройдена"
+        ],
+        [
+          2,
+          "HMD",
+          "Helsinki Mobility Data",
+          "active",
+          "Активен",
+          0,
+          "2024-03-18 16:20:00",
+          1003,
+          "Дмитрий Орлов",
+          "Аккредитация пройдена"
+        ],
+        [
+          3,
+          "ARCPAY",
+          "Arctic Payments",
+          "active",
+          "Активен",
+          0,
+          "2024-05-22 15:45:00",
+          938,
+          "Егор Морозов",
+          "Аккредитация пройдена"
+        ],
+        [
+          4,
+          "SIBLOG",
+          "Siberia Logistics API",
+          "suspended",
+          "Приостановлен",
+          0,
+          "2026-09-12 17:30:00",
+          95,
+          "Ирина Смирнова",
+          "Нарушение SLA: доступность ниже 97 %"
+        ],
+        [
+          5,
+          "MEDSCAN",
+          "MedScan Imaging",
+          "active",
+          "Активен",
+          0,
+          "2024-09-09 10:50:00",
+          828,
+          "Дмитрий Орлов",
+          "Аккредитация пройдена"
+        ]
+      ],
+      "row_count": 9
+    }
+  }
+}

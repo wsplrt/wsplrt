@@ -1,0 +1,47 @@
+# =====================================================================
+#  Быстрый локальный стенд: MySQL 8.0 + phpMyAdmin
+#  Запуск:   docker compose up -d
+#  Адрес:    http://localhost:8080   (сервер: mysql, root / root)
+#  Остановка с удалением данных:  docker compose down -v
+# =====================================================================
+name: api-platform-db
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: api-platform-mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: api_platform
+    ports:
+      # если 3306 занят локальным MySQL — замените на "3307:3306"
+      - "3306:3306"
+    volumes:
+      # при первом запуске база разворачивается автоматически
+      - ./sql/99_all_in_one.sql:/docker-entrypoint-initdb.d/10_all_in_one.sql:ro
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: api-platform-phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: root
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "8080:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
