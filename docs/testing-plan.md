@@ -5,19 +5,21 @@
 ## Этап 0 — идентификация клиента
 
 1. Закрой игру.
-2. Запусти `tools/Collect-ClientInfo.ps1` и сохрани JSON.
+2. Запусти `tools/Collect-ClientInfo.ps1`, указав корневую папку игры с `version.xml`, и сохрани JSON.
 3. Пришли:
-   - `file_version`, `product_version`, `sha256`, `build_log_line`;
-   - список `res_packages` и `installed_mtmods`;
+   - относительный `game_exe`, `file_version`, `product_version`, `sha256`;
+   - поля `version_xml` (`version`, `client`, `target_region`, `realm`, `branch`);
+   - `build_log_line`, если он не пустой;
+   - `mod_roots_scanned`, список `res_packages` и `installed_mtmods`;
    - разрядность Windows.
 4. Не присылай полный `python.log`, токены, ник, пароли или другие account data. Если позже нужен фрагмент лога, удали личные пути/идентификаторы и оставь только ошибку мода.
 
-Номер на скриншоте `1.47.0.0` идентифицирует патч, но для native-работы нужна точная сборка EXE. Публичный snapshot, использованный в исследовании: `1.47.0.8889`, commit subject `1.47.0.0 #2337`.
+`version.xml` идентифицирует патч и регион, а SHA-256 выбранного игрового EXE фиксирует конкретный бинарник. Если в корне и `win64` есть разные `Tanki.exe`, корневой файл сам по себе не заменяет проверку игрового бинарника. Collector schema 2 сначала проверяет `win64`, затем `win32` и корень. Публичный snapshot, использованный в исследовании: `1.47.0.8889`, commit subject `1.47.0.0 #2337`; совпадение номера патча ещё не доказывает побайтовое совпадение установки со snapshot.
 
 ## Этап 1 — контроллер без игры
 
-1. Собери `wotgp-diagnostic.exe` по инструкции из README.
-2. Подключи Xbox-контроллер по USB или Bluetooth.
+1. Подключи Xbox-контроллер по USB или Bluetooth.
+2. Сначала запусти `tools/Test-XInput.ps1` через PowerShell — Visual Studio для этого не нужна. Если нужна проверка нормализованных значений C++-ядра, дополнительно собери `wotgp-diagnostic.exe` по инструкции из README.
 3. Проверь:
    - определение контроллера;
    - все кнопки и D-pad;
