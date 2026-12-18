@@ -1,0 +1,8 @@
+/build/
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.so
+wotgp-client-info.json
