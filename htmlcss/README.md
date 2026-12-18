@@ -1,2 +1,0 @@
-# MaxitetLearning
-Learning

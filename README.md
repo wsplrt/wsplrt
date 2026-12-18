@@ -1,170 +1,85 @@
-<div align="center">
+# WoT Gamepad — технический прототип для Мир Танков RU 1.47
 
-<!-- ══════════════════════ SLIM GITHUB-DARK HERO ══════════════════════ -->
-<img src="./assets/gh-hero.svg" alt="wsplrt // Huggy's — GitHub Dark Terminal" width="100%" />
+**Статус: research prototype, не готовый мод и не установщик.**
 
-<!-- ══════════════════════ COMPACT TYPING + BADGES BAR ══════════════════════ -->
-<a href="https://github.com/wsplrt">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=14&duration=2800&pause=1000&color=58A6FF&center=true&vCenter=true&repeat=true&width=760&height=26&lines=root%40wsplrt%3A~%23+C%2B%2B20+%7C+Rust+%7C+Go+%7C+Java+%E2%80%94+Systems%2C+Emulators+%26+Fullstack;0xDEADBEEF+%E2%86%92+Low-level+ports%2C+game+reworks%2C+simulations+%26+Vibe+Coding" alt="Terminal Typing SVG" />
-</a>
+Проект проверяет техническую основу для будущего клиентского мода с Xbox-контроллером. Сейчас реализованы только чтение XInput, нормализация аналоговых осей, события кнопок и C API. Интеграции с `Tanki.exe`, внутриигрового меню и управления ангаром/боем **пока нет**.
 
-<p align="center">
-  <img src="https://komarev.com/ghpvc/?username=wsplrt&label=VIEWS&color=1f6feb&style=flat-square" alt="Profile views" />
-  <img src="https://img.shields.io/badge/UID-0%20%2F%2F%20ROOT-161b22?style=flat-square&logo=kalilinux&logoColor=58a6ff" alt="UID 0" />
-  <img src="https://img.shields.io/badge/NODE-NOVOSIBIRSK%20UTC%2B7-161b22?style=flat-square&logo=gnubash&logoColor=79c0ff" alt="Node" />
-  <img src="https://img.shields.io/badge/MODE-VIBE%20CODER-161b22?style=flat-square&logo=githubactions&logoColor=bc8cff" alt="Mode" />
-  <a href="https://github.com/wsplrt?tab=repositories"><img src="https://img.shields.io/badge/REPOS-31%2B-161b22?style=flat-square&logo=github&logoColor=e6edf3" alt="Repos" /></a>
-</p>
+## Что уже есть
 
-</div>
+- портируемое C++17-ядро без сторонних зависимостей;
+- radial deadzone, response curve, инверсия осей и нормализация курков;
+- отдельные события `pressed` / `released`;
+- сброс нажатых кнопок при отключении контроллера;
+- stable C API для будущего моста с клиентом;
+- read-only Windows-диагностика XInput;
+- 12 нативных тестов и отдельный C API smoke test;
+- скрипт сбора точной версии RU-клиента без загрузки данных куда-либо.
 
-<!-- ══════════════════════ MAIN COCKPIT (2 COLUMNS, SINGLE SCREEN) ══════════════════════ -->
-<table>
-<tr>
-<td width="50%" valign="top">
+## Что намеренно не реализовано
 
-```json
-{
-  "alias": "Huggy's (@wsplrt)",
-  "core": ["C++20", "Rust", "Go", "Java"],
-  "fullstack": ["C#", "Unity", "TS", "JS", "Python"],
-  "focus": "Ports, Emus, Sims, Backends & Vibe"
-}
+- нет инъекции DLL, патчей `Tanki.exe` и обхода защиты;
+- нет эмуляции клавиатуры/мыши и виртуального геймпада;
+- нет автонаведения, автострельбы, макросов и прямых вызовов серверных методов;
+- нет сетевого кода, телеметрии и доступа к account data;
+- нет заявления, что полный мод уже возможен штатными средствами `.mtmod`.
+
+## Сборка и тесты на Linux
+
+Требуются C++17 compiler, `make` и Python 3 (только для C API smoke test):
+
+Выполняй команды из корня репозитория:
+
+```bash
+make clean
+make test
+make shared
 ```
 
-<div align="center">
-  <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=cpp,rust,go,java,cs,py,ts,js,html,css,unity,docker,linux,cmake,gradle,postgres,redis,neovim&perline=9" alt="Tech Stack" width="100%" />
-  </a>
-</div>
+Результаты:
 
+- `build/wotgp-tests` — нативные тесты;
+- `build/libwotgp.so` — пример shared library с C API (на Windows будет DLL).
 
-  <p align="center">
-    <a href="https://t.me/HugyyWugyy"><img src="https://img.shields.io/badge/Telegram-@HugyyWugyy-161b22?style=flat-square&logo=telegram&logoColor=58a6ff" alt="Telegram"/></a>
-    <a href="https://discord.com/users/1055851911171031050"><img src="https://img.shields.io/badge/Discord-huggywugyy-161b22?style=flat-square&logo=discord&logoColor=79c0ff" alt="Discord"/></a>
-    <a href="mailto:mecherakovvovam@gmail.com"><img src="https://img.shields.io/badge/Email-Contact-161b22?style=flat-square&logo=protonmail&logoColor=bc8cff" alt="mecherakovvovam@gmail.com"/></a>
-  </p>
+## Read-only диагностика Xbox-контроллера на Windows
 
-</td>
-<td width="50%" valign="middle" align="center">
-  <img src="./assets/gh-telemetry.svg" alt="htop skill telemetry" width="100%" />
-</td>
-</tr>
-</table>
+Открой **x64 Native Tools Command Prompt for VS 2022** в корне репозитория и выполни:
 
-<!-- ══════════════════════ GITHUB METRICS (3 IDENTICAL-HEIGHT CARDS) ══════════════════════ -->
-<table>
-<tr>
-  <td width="33.3%" align="center" valign="middle">
-    <img src="./assets/gh-stats.svg" alt="GitHub Stats" width="100%" />
-  </td>
-  <td width="33.4%" align="center" valign="middle">
-    <img src="https://streak-stats.demolab.com?user=wsplrt&background=0d1117&border=30363d&stroke=21262d&ring=58a6ff&fire=79c0ff&currStreakNum=e6edf3&sideNums=c9d1d9&currStreakLabel=58a6ff&sideLabels=8b949e&dates=8b949e" alt="GitHub Streak" width="100%" />
-  </td>
-  <td width="33.3%" align="center" valign="middle">
-    <img src="./assets/gh-langs.svg" alt="Top Languages" width="100%" />
-  </td>
-</tr>
-</table>
-
-<!-- ══════════════════════ SINGLE-LINE PROJECTS TABLE ══════════════════════ -->
-| Проект | Описание | Проект | Описание |
-| :--- | :--- | :--- | :--- |
-| [**Over-the-horizon**](https://github.com/wsplrt/Over-the-horizon) | `Java` · HORIZON MC rework ⭐ | [**android-emu**](https://github.com/wsplrt/android-emu) | `Sys` · Лёгкий Android-эмуль |
-| [**Water-simulation**](https://github.com/wsplrt/Water-simulation) | `TS` · Физика воды 2D/3D ⭐ | [**PixelBattle**](https://github.com/wsplrt/PixelBattle) | `TS` · Pixbat пиксель-арена |
-| [**VibeToonPcPort**](https://github.com/wsplrt/VibeToonPcPort) | `C++` · Нативный PC-порт | [**pjtracker**](https://github.com/wsplrt/pjtracker) | `Web` · Трекер проектов ⭐ |
-
-<!-- ══════════════════════ CONTRIBUTION SNAKE ══════════════════════ -->
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake.svg" />
-    <img alt="Contribution Snake" src="https://raw.githubusercontent.com/wsplrt/wsplrt/output/github-contribution-grid-snake-dark.svg" width="92%" />
-  </picture>
-</div>
-
-<!-- ══════════════════════ COLLAPSIBLE DRAWERS ══════════════════════ -->
-<div align="center">
-  <img src="./assets/gh-divider.svg" width="100%" alt="divider" />
-</div>
-
-<details>
-<summary>📊 <b>Расширенная аналитика:</b> Trophies &amp; 12-Month Activity Stream</summary>
-<br/>
-<div align="center">
-  <img src="./assets/gh-trophies.svg" alt="GitHub Trophies" width="100%" />
-  <br/><br/>
-  <img src="./assets/gh-activity.svg" alt="Contribution Activity Stream" width="100%" />
-</div>
-</details>
-
-<details>
-<summary>🕸️ <b>Архитектура навыков (Mermaid), Roadmap и детализация стека</b></summary>
-<br/>
-
-```mermaid
-graph LR
-    ROOT["wsplrt // Huggy's"] --> SYS["Systems: C++20 / Rust / Emulation"]
-    ROOT --> NET["Backend: Go / Java / Docker / Redis"]
-    ROOT --> UI["Fullstack & Sim: C# / Unity / TS / Python"]
-
-    style ROOT fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3
-    style SYS fill:#0d1117,stroke:#79c0ff,color:#c9d1d9
-    style NET fill:#0d1117,stroke:#bc8cff,color:#c9d1d9
-    style UI fill:#0d1117,stroke:#a5d6ff,color:#c9d1d9
+```bat
+if not exist build\windows mkdir build\windows
+cl /nologo /std:c++17 /EHsc /W4 /I native\include native\src\gamepad.cpp native\src\c_api.cpp native\windows\xinput_backend.cpp native\windows\diagnostic.cpp /Fo:build\windows\ /Fe:build\windows\wotgp-diagnostic.exe
+build\windows\wotgp-diagnostic.exe
 ```
 
-- `[✓]` **Core Stack:** `C++`, `Rust`, `Go`, `Java`, `C#`, `TS/JS`, `Python`
-- `[→]` **Сейчас качаю:** Rust (`tokio`, lock-free, WASM), Go gRPC/K8s, C++23 SIMD/графика, JVM internals
+Программа только печатает состояние контроллера. Она **ничего не отправляет в игру**. Остановка — `Ctrl+C`. Нужны установленный Xbox-драйвер и контроллер, видимый Windows через XInput.
 
-</details>
+## Сбор данных о твоём клиенте
 
-<details>
-<summary>🔐 <b>Секретный терминал:</b> Цитаты, Мемы, ASCII-арт и Base64-пасхалка</summary>
-<br/>
-<div align="center">
-  <img src="https://quotes-github-readme.vercel.app/api?type=horizontal&theme=tokyonight" alt="Dev Quote" />
-  <br/><br/>
-  <img src="https://readme-jokes.vercel.app/api?theme=tokyonight&hideBorder" alt="Dev Joke" />
-</div>
+Открой PowerShell в корне репозитория. Укажи папку, где непосредственно лежит `Tanki.exe` (не папку `tools`):
 
-<br/>
-
-> 💾 **Системный принцип:**  
-> *«There is no place like `127.0.0.1` — особенно в 03:00 ночи, когда `cargo build --release` наконец прошёл без единого error.»*
-
-```text
- __        __  ____   ____   _      ____   _____ 
- \ \      / / / ___| |  _ \ | |    |  _ \ |_   _|
-  \ \ /\ / /  \___ \ | |_) || |    | |_) |  | |  
-   \ V  V /    ___) ||  __/ | |___ |  _ <   | |  
-    \_/\_/    |____/ |_|    |_____||_| \_\  |_|  
-
-       [ ROOT@WSPLRT :: C++20 // RUST // GO // JAVA ]
-
-              ______
-           .-"      "-.
-          /            \
-         |,  .-.  .-.  ,|
-         | )(__/  \__)( |
-         |/     /\     \|
-         (_     ^^     _)
-          \__|IIIIII|__/
-           | \IIIIII/ |
-            `--------`
+```powershell
+& ".\tools\Collect-ClientInfo.ps1" -GameRoot "C:\Games\Tanki"
 ```
 
-**💬 Классика терминала:**
-- `git commit -m "fixed" && git push --force` *(живём один раз)*
-- На продакшене работает? **Не трогай. Просто оберни в Docker.**
-- `Segmentation fault (core dumped)` → *«А на моей тачке всё летало...»*
-- Когда `rustc` ругается на lifetimes 20 минут подряд → *«Зато memory-safe!»*
-- Когда на Go написал микросервис за 40 строк → *`if err != nil { return err }`*
+Если Windows выдаёт `UnauthorizedAccess` или пишет, что файл не имеет цифровой подписи, выполни в **том же окне PowerShell**:
 
-**🧩 Расшифруй секретное сообщение (`echo "..." | base64 -d`):**
-
-```text
-QUNDRVNTIEdSQU5URUQgLy8gR3JlZXRpbmdzIGZyb20gSHVnZ3kncyAoQHdzcGxydCkg4oCUIE5vdm9zaWJpcnNrIFJvb3QgTm9kZSEgU3RhciBhIHJlcG8gaWYgeW91IGRlY29kZWQgdGhpcyA6KQ==
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+& ".\tools\Collect-ClientInfo.ps1" -GameRoot "C:\Games\Tanki"
 ```
 
-</details>
+`Process` действует только до закрытия этого окна и не меняет постоянную политику Windows. Запускай так только скрипт, которому доверяешь; перед запуском его можно открыть в блокноте и проверить. Если политика задана организационной групповой политикой, эта команда может быть запрещена — тогда нужно обратиться к администратору ПК.
+
+Рядом с местом запуска появится `wotgp-client-info.json`. Скрипт записывает только имя/version/размер/SHA-256 EXE, имена PKG/MTMOD и строку `Build:` из первых строк `python.log`. Он ничего не отправляет в сеть и не меняет игру. Перед отправкой проверь JSON самостоятельно.
+
+## Документы
+
+- [Оценка интеграции с RU 1.47](docs/research-ru-1.47.md) — главный результат исследования, ограничения и дальнейшие этапы.
+- [План проверки на ПК](docs/testing-plan.md) — что тестировать и какие логи нужны.
+
+## Текущая проверка в sandbox
+
+- C++ core: собран с `g++ 12.2`, все 12 тестов пройдены, повторный прогон с ASan/UBSan тоже прошёл.
+- Shared library: собрана; C API smoke test через `ctypes` пройден.
+- PowerShell collector: **не запускался**, в sandbox нет PowerShell.
+- Windows XInput backend: исходник добавлен, но **не скомпилирован и не запущен в Linux sandbox**.
+- Живой клиент Мир Танков 1.47: **не тестировался**.
