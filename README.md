@@ -93,11 +93,12 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 - [Оценка интеграции с RU 1.47](docs/research-ru-1.47.md) — главный результат исследования, ограничения и дальнейшие этапы.
 - [План проверки на ПК](docs/testing-plan.md) — что тестировать и какие логи нужны.
+- [Журнал проверки RU 1.47.0.0](docs/validation-ru-1.47.md) — подтверждённые identity/XInput результаты, сверка snapshot и открытые gates.
 
 ## Текущая проверка в sandbox
 
 - C++ core: собран с `g++ 12.2`, все 12 тестов пройдены, повторный прогон с ASan/UBSan тоже прошёл.
 - Shared library: собрана; C API smoke test через `ctypes` пройден.
-- PowerShell collector и PowerShell XInput diagnostic: **не запускались**, в sandbox нет PowerShell; требуют проверки на Windows.
+- PowerShell collector и XInput diagnostic: в sandbox не запускались; на Windows ПК успешно запущены, сырой XInput подтверждён. Disconnect/reconnect и Windows C++ runtime ещё не подтверждены — детали в [журнале проверки](docs/validation-ru-1.47.md).
 - Windows XInput backend: исходник добавлен, но **не скомпилирован и не запущен в Linux sandbox**.
 - Живой клиент Мир Танков 1.47: **не тестировался**.

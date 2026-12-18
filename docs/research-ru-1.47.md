@@ -27,7 +27,7 @@
 | Client type | `sd` |
 | Snapshot created | `2026-12-16T07:35:55.311682Z` |
 
-Это публичные декомпилированные исходники, **не официальный SDK**. Перед интеграцией их нужно сверить с файлами установленного клиента. Скриншот `1.47.0.0` совпадает с общим названием патча, но недостаточен для native-разработки: нужны FileVersion и SHA-256 конкретного `Tanki.exe`.
+Это публичные декомпилированные исходники, **не официальный SDK**. При проверке 2026-12-18 все поля установленного `version.xml`, включая `client 2395784` и `buildScriptsRevision 2381923`, совпали с `sources/version.xml` этого commit. Это подтверждает релевантность snapshot для скриптового исследования на уровне metadata, но не побайтовое совпадение EXE/PKG. FileVersion, размер и SHA-256 установленного `win64\Tanki.exe` зафиксированы в [журнале проверки](validation-ru-1.47.md).
 
 ## Что означает «не просто Python»
 
@@ -50,7 +50,7 @@
 
 | Область | Что подтверждено исходниками | Текущая оценка |
 |---|---|---|
-| Чтение Xbox | XInput предоставляет кнопки, стики, курки и packet number | C++ core готов; Windows backend требует теста на ПК |
+| Чтение Xbox | XInput предоставляет кнопки, стики, курки и packet number; сырой ввод подтверждён на ПК через PowerShell | C++ core готов; Windows C++ backend ещё требует сборки и runtime-теста |
 | Правый стик / камера | `AvatarInputHandler.handleMouseEvent(dx, dy, dz)` передаёт дельты текущему control mode | Перспективная точка интеграции, не проверена в живом клиенте |
 | Кнопки боя | Есть `handleKeyEvent`, control modes и `CommandMapping` | Частично исследовано; синтетические события требуют отдельной проверки |
 | Левый стик / движение | Штатный путь строит дискретные `MOVEMENT_FLAGS` и читает `BigWorld.isKeyDown` | Digital mapping возможен только после решения key state; плавный analog throttle не подтверждён |
@@ -58,7 +58,7 @@
 | Настройки мода | Возможны ModsSettings API или custom Scaleform/Gameface view | Технически перспективно, конкретный UI не реализован |
 | Навигация по ангару | Интерфейс использует несколько UI technologies | Полная навигация не подтверждена |
 | Browser windows | Документация относит их к немодифицируемым через обычные моды | Полное управление «абсолютно всем» не обещается |
-| Native DLL/PYD | В исследованных материалах нет официального native mod SDK | Экспериментальный и версионно-зависимый компонент |
+| Native DLL/PYD | В snapshot есть `ctypes.CDLL`/`WinDLL` и native metadata `_ctypes.LoadLibrary`; официального native mod SDK не найдено | Правдоподобный C ABI candidate, но живая загрузка и стабильность не проверены |
 | Изменение движка | Стандартный `.mtmod` его не предоставляет | Нужны SDK Lesta либо отдельный reverse-engineering проект |
 
 ## Камера: почему есть шанс, но ещё нет готового решения
@@ -117,6 +117,8 @@
 
 В прототипе определён C API с 32-битными полями, чтобы избежать зависящего от компилятора выравнивания структур. Он преобразует сырое состояние в нормализованный кадр и переходы кнопок.
 
+В исследованном snapshot присутствуют стандартный `ctypes` с `CDLL`/`WinDLL` и native metadata `_ctypes.LoadLibrary`/`FreeLibrary`. Поэтому `ctypes.CDLL` с абсолютным путём к DLL, установленной вне VFS, является правдоподобным кандидатом для bridge **без внешнего injector**. Наличие interface в snapshot не доказывает его доступность и стабильность в embedded Python 2.7; живая загрузка остаётся отдельным gate. Подробности и вторичное предупреждение о native PYD — в [журнале проверки](validation-ru-1.47.md).
+
 Но намеренно **не реализованы**:
 
 - загрузчик DLL/PYD в процесс игры;
@@ -167,22 +169,27 @@ Minimal client bridge  ---- queue to main client thread ----
 - отдельный smoke test через `ctypes` пройден: ABI, press, hold, disconnect;
 - проверены deadzone, response curve, clamping, инверсия, курки, края кнопок, disconnect и C API.
 
-**Не проверено:** MSVC build, XInput на физическом Xbox-контроллере, загрузка в клиент, камера, движение, UI и совместимость с другими модами.
+Отдельно на Windows ПК подтверждены запуск collector schema 2 и сырой XInput: `xinput1_4.dll`, оба стика/курка и все 14 кнопок. Физическое отключение/переподключение ещё не подтверждено; детали — в [журнале проверки](validation-ru-1.47.md).
+
+**Не проверено:** MSVC build, Windows C++ XInput backend, normalized runtime на физическом контроллере, загрузка в клиент, камера, движение, UI и совместимость с другими модами.
 
 ## Следующие decision gates
 
-1. **Identity gate:** точная version + SHA-256 пользовательского `Tanki.exe`.
-2. **Hardware gate:** read-only XInput diagnostic на Windows.
-3. **Load gate:** read-only in-client probe без управления игрой.
-4. **Camera gate:** только правый стик в тренировке/replay.
-5. **Input gate:** кнопки и движение через штатные handlers.
-6. **UI gate:** настройки и каждый тип интерфейсных окон по отдельности.
+1. **Identity gate:** metadata `version.xml` совпали со snapshot, EXE зафиксирован по version/размеру/SHA-256; побайтовое сравнение EXE/PKG остаётся открытым.
+2. **Hardware gate:** сырой XInput подтверждён; остаются disconnect/reconnect и Windows C++ normalized runtime.
+3. **Rules gate:** явно оценить допустимость controller input mod и native bridge по правилам Lesta; при неоднозначности получить уточнение поддержки до in-client probe.
+4. **Load gate:** read-only in-client probe без управления игрой.
+5. **Camera gate:** только правый стик в тренировке/replay.
+6. **Input gate:** кнопки и движение через штатные handlers.
+7. **UI gate:** настройки и каждый тип интерфейсных окон по отдельности.
 
 Только после этих этапов можно честно оценить сроки и возможность полного гибридного мода. Engine-level вариант требует отдельного решения о reverse engineering конкретного EXE либо официального SDK/участия Lesta.
 
 ## Первичные ссылки
 
 - [Публикация и версия snapshot](https://github.com/wotstat/wot-src/blob/7b3423eb87946480e751aec3b98ba7b0002a9b58/.publication.json)
+- [Сверенный `sources/version.xml`](https://github.com/wotstat/wot-src/blob/7b3423eb87946480e751aec3b98ba7b0002a9b58/sources/version.xml)
+- [`ctypes` в snapshot](https://github.com/wotstat/wot-src/blob/7b3423eb87946480e751aec3b98ba7b0002a9b58/sources/res/scripts/common/Lib/ctypes/__init__.py)
 - [AvatarInputHandler: key/mouse input](https://github.com/wotstat/wot-src/blob/7b3423eb87946480e751aec3b98ba7b0002a9b58/sources/res/scripts/client/AvatarInputHandler/__init__.py#L353-L405)
 - [ArcadeControlMode: shoot и mouse delta](https://github.com/wotstat/wot-src/blob/7b3423eb87946480e751aec3b98ba7b0002a9b58/sources/res/scripts/client/AvatarInputHandler/control_modes.py#L551-L626)
 - [Avatar: movement flags](https://github.com/wotstat/wot-src/blob/7b3423eb87946480e751aec3b98ba7b0002a9b58/sources/res/scripts/client/Avatar.py#L1810-L1875)
