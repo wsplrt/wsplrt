@@ -119,6 +119,8 @@
 
 В исследованном snapshot присутствуют стандартный `ctypes` с `CDLL`/`WinDLL` и native metadata `_ctypes.LoadLibrary`/`FreeLibrary`. Поэтому `ctypes.CDLL` с абсолютным путём к DLL, установленной вне VFS, является правдоподобным кандидатом для bridge **без внешнего injector**. Наличие interface в snapshot не доказывает его доступность и стабильность в embedded Python 2.7; живая загрузка остаётся отдельным gate. Подробности и вторичное предупреждение о native PYD — в [журнале проверки](validation-ru-1.47.md).
 
+> **Фактический результат на установленном RU 1.47:** гипотеза `ctypes.CDLL` не прошла capability gate. Клиент исполнил наши PYC, но при импорте `ctypes` сообщил `ImportError: No module named _ctypes` до `CDLL`/загрузки DLL. Bytecode magic compatibility подтверждена косвенно, Python C ABI — нет. Uninstall и clean launch без мода позднее user-reported completed. Текущий in-process route остаётся stopped; подготовленный отдельный capability probe ещё не approved. См. `validation-ru-1.47.md` sections 8–9 и `capability-probe.md`.
+
 Но намеренно **не реализованы**:
 
 - загрузчик DLL/PYD в процесс игры;

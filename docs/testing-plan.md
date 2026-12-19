@@ -1,6 +1,6 @@
 # Live acceptance plan для WOTGP 0.1.0 alpha
 
-> **СТОП: текущий live candidate отозван после `ImportError: No module named _ctypes` и client crash. Не выполняй sections 1–6 и не переустанавливай package/install kit.** Сейчас разрешены только uninstall и один clean launch без мода по section 7. Sections 1–6 сохранены как будущий план после отдельного capability review; offline safety tests не разблокируют их. Используй тестовый аккаунт и тренировочную комнату, не рейтинговые бои. Идентификация RU 1.47, сырой XInput и crash evidence задокументированы в [журнале](validation-ru-1.47.md).
+> **СТОП: текущий live candidate отозван после `ImportError: No module named _ctypes` и client crash. Не выполняй sections 1–6 и не переустанавливай package/install kit.** Пользователь подтвердил завершение uninstall и успешный clean launch без мода; эти два шага закрыты. Повторный mod launch по-прежнему не разрешён. Sections 1–6 сохранены как будущий план после отдельного capability review; offline safety tests не разблокируют их. Подготовленный capability probe тоже требует явного разрешения. Используй тестовый аккаунт и тренировочную комнату, не рейтинговые бои. Идентификация RU 1.47, сырой XInput и crash evidence задокументированы в [журнале](validation-ru-1.47.md).
 
 ## 0. Правила и остановка
 
@@ -21,7 +21,7 @@
 4. Сверь `backup-manifest.json`, SHA-256 package/DLL и hash `win64\Tanki.exe` до/после. PKG metadata не должна измениться.
 5. Повтори установку поверх неё: старый package/DLL должны попасть в новый timestamped backup, а существующий `settings.json` — остаться без перезаписи.
 
-**Gate:** MSVC build, standalone C# preflight, deterministic hash-bound release и первичная installation уже отработали. Остаются reinstall, refusal на unbound/stale inputs, искусственный rollback и uninstall; static parse и Zig cross-link их не заменяют.
+**Gate:** MSVC build, standalone C# preflight, deterministic hash-bound release и первичная installation ранее отработали. Uninstall теперь user-reported completed. Остаются reinstall, refusal на unbound/stale inputs и искусственный rollback, но они заблокированы вместе с остальным live candidate; static parse и Zig cross-link их не заменяют.
 
 ## 2. Загрузка с безопасным default — FAILED / ЗАБЛОКИРОВАНО
 
@@ -85,20 +85,12 @@
 
 Offline tests покрывают логику этих случаев, но живой client может вести себя иначе.
 
-## 7. Удаление и restore — единственный текущий Windows шаг
+## 7. Удаление и restore — clean baseline подтверждён
 
-Сейчас, с полностью закрытой игрой, выполни уже выданный updated uninstaller из существующего kit:
+Пользователь сообщил, что updated uninstall завершился и чистый клиент запустился без WOTGP. Это закрывает requested uninstall + clean-launch gate на уровне user report; sandbox не проверял файлы на ПК независимо. Предыдущая команда uninstall сохранена в истории чата и больше не требуется.
 
-```powershell
-cd D:\doawnloadsi\wotgp-alpha-install-kit\wotgp-alpha-install
-$root = (Get-Location).Path
-pwsh -NoProfile -ExecutionPolicy Bypass -File "$root\tools\Uninstall-Wotgp.ps1" -GameRoot "D:\Tanki"
-```
-
-Затем **один раз запусти чистый `D:\Tanki\win64\Tanki.exe` без WOTGP**, не подключай controller input и не переустанавливай мод. Пришли результат uninstall и результат clean launch. Если чистый клиент тоже крашится, пришли только новый relevant error fragment; не пытайся чинить это переустановкой мода.
-
-После подтверждённого clean launch: `Uninstall-Wotgp.ps1` должен был удалить только own `.mtmod`/DLL и по default сохранить settings/backups; EXE/PKG остаются untouched. Восстановление предыдущего package/DLL из timestamped backup и остальные live gates остаются заблокированными до capability review.
+Clean launch подтверждает работоспособность клиента без мода, но не доказывает точный механизм бывшего `ACCESS_VIOLATION` и не открывает повторную установку. Восстановление предыдущего package/DLL из timestamped backup и остальные live gates остаются заблокированными до capability review.
 
 ## Что прислать сейчас
 
-Только: (1) завершился ли uninstall и его итоговые строки, (2) запустился ли чистый клиент без мода, (3) при новом чистом краше — relevant error fragment. Не присылай токены, ник, пароли, полные account data или повторный live-controller result.
+Ничего дополнительно запускать не нужно. Следующий возможный шаг — отдельный non-invasive [capability probe](capability-probe.md), но он подготовлен только offline и требует явного разрешения. После одобрения нужен будет только его sanitized `capability.json`; не присылай токены, ник, пароли, полные account data или live-controller result.
