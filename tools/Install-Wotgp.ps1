@@ -111,7 +111,7 @@ if ($exeHashBefore -ne $identifiedExeSha256 -and -not $AllowUntestedVersion) {
   throw "Game EXE SHA-256 does not match the identified RU 1.47 client. Expected $identifiedExeSha256, found $exeHashBefore. Use -AllowUntestedVersion only for an explicit experiment."
 }
 [xml]$versionDocument = Get-Content -LiteralPath $versionPath -Raw
-$gameVersion = [string]$versionDocument.DocumentElement.version
+$gameVersion = ([string]$versionDocument.DocumentElement.version).Trim()
 if ($gameVersion -notmatch '^v\.1\.47\.' -and -not $AllowUntestedVersion) {
   throw "This alpha targets RU 1.47, found '$gameVersion'. Use -AllowUntestedVersion only for an explicit experiment."
 }
