@@ -9,7 +9,7 @@ namespace wotgp {
 namespace windows {
 
 // Read-only XInput backend. It does not inject DLLs, emulate devices, or send
-// keyboard/mouse input. The diagnostic executable is the only current user.
+// keyboard/mouse input. The client C API and diagnostic executable use it.
 class XInputBackend {
  public:
   XInputBackend();

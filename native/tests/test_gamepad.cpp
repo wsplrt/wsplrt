@@ -34,6 +34,7 @@ void expectNear(float actual, float expected, float epsilon,
 wotgp::RawState connectedRaw() {
   wotgp::RawState raw = {};
   raw.connected = true;
+  raw.controller_index = 0;
   return raw;
 }
 
@@ -146,6 +147,7 @@ void testDisconnectReleasesButtons() {
   processor.process(raw);
 
   wotgp::RawState disconnected = {};
+  EXPECT_TRUE(disconnected.controller_index == -1);
   wotgp::Frame frame = processor.process(disconnected);
   EXPECT_TRUE(!frame.connected);
   EXPECT_TRUE(frame.buttons == 0);

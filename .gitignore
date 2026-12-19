@@ -1,8 +1,15 @@
 /build/
+/dist/
 *.obj
 *.pdb
 *.ilk
 *.exe
 *.dll
 *.so
+*.pyc
+*.pyo
+*.mtmod
+*.wotmod
+*.lib
+*.exp
 wotgp-client-info.json

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "enabled": false,
+  "left_deadzone": 0.18,
+  "right_deadzone": 0.16,
+  "trigger_deadzone": 0.04,
+  "response_curve": 1.0,
+  "invert_left_y": false,
+  "invert_right_y": false,
+  "move_press": 0.5,
+  "move_release": 0.32,
+  "camera_sensitivity": 1.0,
+  "poll_interval_ms": 20,
+  "navigation_repeat_delay": 0.38,
+  "navigation_repeat_interval": 0.14
+}

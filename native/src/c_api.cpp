@@ -45,28 +45,39 @@ std::uint8_t toUint8(std::uint32_t value) {
 
 }  // namespace
 
-WotgpConfig wotgp_default_config(void) {
+WOTGP_API uint32_t wotgp_abi_version(void) { return WOTGP_ABI_VERSION; }
+
+WOTGP_API WotgpConfig wotgp_default_config(void) {
   return toCConfig(wotgp::defaultConfig());
 }
 
-WotgpProcessor* wotgp_processor_create(const WotgpConfig* config) {
+WOTGP_API WotgpProcessor* wotgp_processor_create(const WotgpConfig* config) {
   const wotgp::Config cpp_config = config != NULL
       ? toCppConfig(*config)
       : wotgp::defaultConfig();
   return new (std::nothrow) WotgpProcessor(cpp_config);
 }
 
-void wotgp_processor_destroy(WotgpProcessor* processor) {
+WOTGP_API void wotgp_processor_destroy(WotgpProcessor* processor) {
   delete processor;
 }
 
-void wotgp_processor_reset(WotgpProcessor* processor) {
+WOTGP_API void wotgp_processor_reset(WotgpProcessor* processor) {
   if (processor != NULL) {
     processor->impl.reset();
   }
 }
 
-int wotgp_processor_process(WotgpProcessor* processor,
+WOTGP_API int wotgp_processor_set_config(WotgpProcessor* processor,
+                               const WotgpConfig* config) {
+  if (processor == NULL || config == NULL) {
+    return 0;
+  }
+  processor->impl.setConfig(toCppConfig(*config));
+  return 1;
+}
+
+WOTGP_API int wotgp_processor_process(WotgpProcessor* processor,
                             const WotgpRawState* raw,
                             WotgpFrame* out_frame) {
   if (processor == NULL || raw == NULL || out_frame == NULL) {
@@ -75,6 +86,7 @@ int wotgp_processor_process(WotgpProcessor* processor,
 
   wotgp::RawState cpp_raw = {};
   cpp_raw.connected = raw->connected != 0;
+  cpp_raw.controller_index = raw->controller_index;
   cpp_raw.packet_number = raw->packet_number;
   cpp_raw.buttons = static_cast<std::uint16_t>(raw->buttons & 0xFFFFu);
   cpp_raw.left_x = toInt16(raw->left_x);

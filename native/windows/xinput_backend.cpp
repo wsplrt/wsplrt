@@ -1,7 +1,7 @@
 #include "wotgp/windows/xinput_backend.h"
 
 #include <windows.h>
-#include <Xinput.h>
+#include <xinput.h>
 
 #include <cstddef>
 #include <string>
@@ -78,6 +78,7 @@ RawState XInputBackend::poll() {
     }
 
     raw.connected = true;
+    raw.controller_index = static_cast<int>(index);
     raw.packet_number = state.dwPacketNumber;
     raw.buttons = state.Gamepad.wButtons;
     raw.left_x = state.Gamepad.sThumbLX;

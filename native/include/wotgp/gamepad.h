@@ -36,6 +36,7 @@ struct RawState {
   std::int16_t right_y;
   std::uint8_t left_trigger;
   std::uint8_t right_trigger;
+  int controller_index = -1;
 };
 
 struct Frame {
