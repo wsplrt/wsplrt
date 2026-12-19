@@ -128,32 +128,32 @@ if ($ModsVersionDirectory -notmatch '^\d+\.\d+\.\d+\.\d+$') {
 
 $packagePath = (Resolve-Path -LiteralPath $Package).Path
 $manifestPath = (Resolve-Path -LiteralPath $Manifest).Path
-$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$manifestData = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $packageLeaf = Split-Path -Leaf $packagePath
-$schemaMismatch = $manifest.schema -ne 2
-$idMismatch = $manifest.id -ne 'wsplrt.wotgp'
-$packageMismatch = $manifest.package -ne $packageLeaf
+$schemaMismatch = $manifestData.schema -ne 2
+$idMismatch = $manifestData.id -ne 'wsplrt.wotgp'
+$packageMismatch = $manifestData.package -ne $packageLeaf
 if ($schemaMismatch) {
-  throw "Manifest schema mismatch: expected 2, found '$($manifest.schema)'. Manifest: $manifestPath"
+  throw "Manifest schema mismatch: expected 2, found '$($manifestData.schema)'. Manifest: $manifestPath"
 }
 if ($idMismatch) {
-  throw "Manifest id mismatch: expected 'wsplrt.wotgp', found '$($manifest.id)'. Manifest: $manifestPath"
+  throw "Manifest id mismatch: expected 'wsplrt.wotgp', found '$($manifestData.id)'. Manifest: $manifestPath"
 }
 if ($packageMismatch) {
-  throw "Manifest package mismatch: manifest '$($manifest.package)', leaf '$packageLeaf', package '$packagePath', script root '$PSScriptRoot'."
+  throw "Manifest package mismatch: manifest '$($manifestData.package)', leaf '$packageLeaf', package '$packagePath', script root '$PSScriptRoot'."
 }
-if ($manifest.PSObject.Properties.Name -notcontains 'native_abi' -or
-    $manifest.PSObject.Properties.Name -notcontains 'native_dll_sha256' -or
-    [string]::IsNullOrWhiteSpace([string]$manifest.native_dll_sha256)) {
+if ($manifestData.PSObject.Properties.Name -notcontains 'native_abi' -or
+    $manifestData.PSObject.Properties.Name -notcontains 'native_dll_sha256' -or
+    [string]::IsNullOrWhiteSpace([string]$manifestData.native_dll_sha256)) {
   throw 'Manifest is not bound to a native DLL. Build dist\wotgp_x64.dll first, then rerun the release build; refusing an unbound package.'
 }
 $nativeAbi = [uint32]0
-if (-not [uint32]::TryParse([string]$manifest.native_abi, [ref]$nativeAbi) -or
+if (-not [uint32]::TryParse([string]$manifestData.native_abi, [ref]$nativeAbi) -or
     $nativeAbi -eq 0) {
   throw 'Manifest native_abi must be a positive 32-bit integer.'
 }
 $packageHash = Get-Sha256 $packagePath
-if ($manifest.package_sha256 -ne $packageHash) {
+if ($manifestData.package_sha256 -ne $packageHash) {
   throw 'Package SHA-256 does not match its manifest.'
 }
 
@@ -198,15 +198,15 @@ $nativePath = (Resolve-Path -LiteralPath $NativeDll).Path
 if (-not (Test-X64Dll $nativePath)) {
   throw 'NativeDll is not a valid x64 PE32+ DLL.'
 }
-if ($manifest.native_dll -ne (Split-Path -Leaf $nativePath) -or
-    $manifest.native_dll_sha256 -ne (Get-Sha256 $nativePath)) {
+if ($manifestData.native_dll -ne (Split-Path -Leaf $nativePath) -or
+    $manifestData.native_dll_sha256 -ne (Get-Sha256 $nativePath)) {
   throw 'Native DLL identity/SHA-256 does not match its manifest. Rebuild the DLL and package together.'
 }
 # Load and exercise the exact bound DLL in this standalone installer process
 # before creating backups or changing any game/mod file.
 & (Join-Path $PSScriptRoot 'Test-Native.ps1') -NativeDll $nativePath -ExpectedAbi $nativeAbi
 if ((Get-Sha256 $packagePath) -ne $packageHash -or
-    (Get-Sha256 $nativePath) -ne $manifest.native_dll_sha256) {
+    (Get-Sha256 $nativePath) -ne $manifestData.native_dll_sha256) {
   throw 'Package or DLL changed during native preflight; rerun the installer.'
 }
 
@@ -265,7 +265,7 @@ if (-not $settingsPreserved) {
 $backupRecord = [ordered]@{
   schema = 2
   mod_id = 'wsplrt.wotgp'
-  mod_version = [string]$manifest.version
+  mod_version = [string]$manifestData.version
   created_utc = (Get-Date).ToUniversalTime().ToString('o')
   game_version = $gameVersion
   game_exe_sha256 = $exeHashBefore
@@ -304,7 +304,7 @@ try {
   if ((Get-Sha256 $packageDestination) -ne $packageHash) {
     throw 'Installed package SHA-256 mismatch; rolling back.'
   }
-  if ((Get-Sha256 $nativeDestination) -ne $manifest.native_dll_sha256) {
+  if ((Get-Sha256 $nativeDestination) -ne $manifestData.native_dll_sha256) {
     throw 'Installed native DLL SHA-256 mismatch; rolling back.'
   }
   if (-not $settingsPreserved -and (Get-Sha256 $configDestination) -ne $defaultSettingsHash) {
@@ -339,7 +339,7 @@ try {
   throw
 }
 
-Write-Host "WOTGP $($manifest.version) installed for $gameVersion"
+Write-Host "WOTGP $($manifestData.version) installed for $gameVersion"
 Write-Host "Package: $packageDestination"
 Write-Host "Native DLL: $nativeDestination"
 Write-Host "Backup manifest: $backupManifestPath"
