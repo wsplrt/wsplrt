@@ -129,9 +129,18 @@ if ($ModsVersionDirectory -notmatch '^\d+\.\d+\.\d+\.\d+$') {
 $packagePath = (Resolve-Path -LiteralPath $Package).Path
 $manifestPath = (Resolve-Path -LiteralPath $Manifest).Path
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.schema -ne 2 -or $manifest.id -ne 'wsplrt.wotgp' -or
-    $manifest.package -ne (Split-Path -Leaf $packagePath)) {
-  throw 'Manifest schema/package identity do not match this installer.'
+$packageLeaf = Split-Path -Leaf $packagePath
+$schemaMismatch = $manifest.schema -ne 2
+$idMismatch = $manifest.id -ne 'wsplrt.wotgp'
+$packageMismatch = $manifest.package -ne $packageLeaf
+if ($schemaMismatch) {
+  throw "Manifest schema mismatch: expected 2, found '$($manifest.schema)'. Manifest: $manifestPath"
+}
+if ($idMismatch) {
+  throw "Manifest id mismatch: expected 'wsplrt.wotgp', found '$($manifest.id)'. Manifest: $manifestPath"
+}
+if ($packageMismatch) {
+  throw "Manifest package mismatch: manifest '$($manifest.package)', leaf '$packageLeaf', package '$packagePath', script root '$PSScriptRoot'."
 }
 if ($manifest.PSObject.Properties.Name -notcontains 'native_abi' -or
     $manifest.PSObject.Properties.Name -notcontains 'native_dll_sha256' -or
