@@ -41,6 +41,17 @@ npm run build   # продакшн-сборка в dist/
 офлайн-подборку (`public/demo/*.gif` генерируются скриптом
 `tools/generate_demo_gifs.py`).
 
+## 📱 Готовый APK (Windows CI)
+
+Каждая сборка автоматически публикуется в GitHub Releases — APK качается по прямой ссылке без логина:
+
+**[Скачать MemePop.apk](https://github.com/wsplrt/wsplrt/releases/download/memepop-build-51153977761/MemePop.apk)** · 6,4 МБ · Android 8+ · debug-подпись
+
+Установка: открыть APK на телефоне → разрешить установку → в настройках приложения включить
+«Поверх приложений» и MemePop в «Спец. возможностях». Сборка — workflow
+[`.github/workflows/build-memepop-apk.yml`](../.github/workflows/build-memepop-apk.yml) (`windows-latest`),
+лог последнего запуска: https://github.com/wsplrt/wsplrt/actions/runs/51153977761
+
 ## Android-приложение (натив, Kotlin)
 
 Полный проект — в папке [`android/`](android/README.md):
