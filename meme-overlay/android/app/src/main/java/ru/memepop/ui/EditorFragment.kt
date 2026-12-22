@@ -354,7 +354,7 @@ class EditorFragment : Fragment() {
         }
 
         drawTwoPass(etTop.text.toString(), w / 2f, h * 0.10f, android.graphics.Color.WHITE)
-        drawTwoPass(etBottom.text.toString(), w / 2f, h * 0.96f - textSize, android.graphics.Color.WHITE)
+        drawTwoPass(etBottom.text.toString(), w / 2f, h * 0.96f - exportTextSize, android.graphics.Color.WHITE)
         if (etCustom.text.isNotBlank() && tvCustom.visibility == View.VISIBLE) {
             val (cx, cy) = centerRel(tvCustom)
             drawTwoPass(etCustom.text.toString(), cx * w, cy * h, 0xFFFFD400.toInt())
