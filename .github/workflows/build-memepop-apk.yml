@@ -32,11 +32,29 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: "latest"
-          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      # Windows-образ GitHub уже содержит Android SDK — используем его напрямую
+      # (action setup-android@v3 падает на новом Node раннера).
+      - name: Locate Android SDK and install platform 34
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk -or -not (Test-Path $sdk)) { $sdk = $env:ANDROID_SDK_ROOT }
+          if (-not $sdk -or -not (Test-Path $sdk)) { $sdk = "C:\Android\android-sdk" }
+          Write-Host "Android SDK dir: $sdk"
+          if (-not (Test-Path $sdk)) { throw "Android SDK not found at $sdk" }
+          $manager = Get-ChildItem -Path $sdk -Recurse -Filter "sdkmanager.bat" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($manager) {
+            Write-Host "Using sdkmanager: $($manager.FullName)"
+            & $manager.FullName --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+            if ($LASTEXITCODE -ne 0) { Write-Host "sdkmanager exited $LASTEXITCODE (continuing, SDK may be preinstalled)" }
+          } else {
+            Write-Host "sdkmanager.bat not found, using preinstalled SDK as-is"
+          }
+          Write-Host "Installed platforms:"
+          Get-ChildItem (Join-Path $sdk "platforms") -ErrorAction SilentlyContinue | Select-Object Name
+          Add-Content $env:GITHUB_ENV "ANDROID_HOME=$sdk"
+          Add-Content $env:GITHUB_ENV "ANDROID_SDK_ROOT=$sdk"
+          Add-Content $env:GITHUB_PATH (Join-Path $sdk "platform-tools")
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
