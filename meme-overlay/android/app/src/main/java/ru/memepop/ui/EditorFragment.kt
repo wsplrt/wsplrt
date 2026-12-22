@@ -331,10 +331,10 @@ class EditorFragment : Fragment() {
             canvas.restore()
         }
 
-        val textSize = w * (seekTextSize.progress / 320f)
+        val exportTextSize = w * (seekTextSize.progress / 320f)
         fun memePaint(fill: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-            textSize = this@EditorFragment.run { textSize }
+            textSize = exportTextSize
             textAlign = Paint.Align.CENTER
             style = Paint.Style.FILL_AND_STROKE
             strokeWidth = seekStroke.progress * (w / 1080f) * 1.4f
@@ -347,7 +347,7 @@ class EditorFragment : Fragment() {
             val strokePaint = memePaint(fill).apply { style = Paint.Style.STROKE; color = android.graphics.Color.BLACK }
             val fillPaint = memePaint(fill).apply { style = Paint.Style.FILL }
             text.uppercase().split("\n").forEachIndexed { i, line ->
-                val ly = y + i * textSize * 1.15f
+                val ly = y + i * exportTextSize * 1.15f
                 if (seekStroke.progress > 0) canvas.drawText(line, x, ly, strokePaint)
                 canvas.drawText(line, x, ly, fillPaint)
             }

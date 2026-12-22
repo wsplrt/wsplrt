@@ -68,8 +68,11 @@ object SendHelper {
     fun copyToClipboard(context: Context, file: File, item: MemeItem) {
         val uri = uriFor(context, file)
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newUri(context.contentResolver, "MemePop", uri)
-        clip.description = ClipDescription("MemePop", arrayOf(if (item.type == "gif") "image/gif" else "image/*"))
+        val mime = if (item.type == "gif") "image/gif" else "image/*"
+        val clip = ClipData(
+            ClipDescription("MemePop", arrayOf(mime)),
+            ClipData.Item(uri),
+        )
         cm.setPrimaryClip(clip)
         Toast.makeText(context, "Файл ${file.name} в буфере обмена", Toast.LENGTH_SHORT).show()
     }

@@ -28,7 +28,7 @@ class MemeAccessibilityService : AccessibilityService() {
         when (e.eventType) {
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
                 val cls = e.className?.toString().orEmpty()
-                if (e.isEditable || cls.contains("EditText", true)) showBubble()
+                if (cls.contains("EditText", true) || cls.contains("TextInput", true)) showBubble()
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val cls = e.className?.toString().orEmpty()
