@@ -22,7 +22,7 @@ function strokeShadow(px, color) {
   return parts.join(',');
 }
 
-export default function EditorScreen({ initialItem, folders, favs, onSaveCreation, onToast, anim }) {
+export default function EditorScreen({ initialItem, folders, favs, onSaveCreation, onCreateFolder, onToast, anim }) {
   const [base, setBase] = useState(initialItem || DEMO_ITEMS[0]);
   const [aspect, setAspect] = useState('1:1');
   const [topText, setTopText] = useState('КОГДА СКАЧАЛ');
@@ -189,14 +189,20 @@ export default function EditorScreen({ initialItem, folders, favs, onSaveCreatio
         preview: dataUrl, full: dataUrl, type: 'image',
         source: 'editor', sourceLabel: 'Мой мем ✦', custom: true, w: 720, h: Math.round(720 * ah / aw),
       };
-      onSaveCreation(item, saveFolder);
+      let targetFolder = saveFolder;
+      const wanted = newFolderName.trim();
+      if (wanted && onCreateFolder) {
+        targetFolder = onCreateFolder({ name: wanted, emoji: '🎨', color: '#7c3dff' });
+        setNewFolderName('');
+      }
+      onSaveCreation(item, targetFolder);
     } catch {
       onToast?.('Нельзя сохранить эту картинку напрямую (CORS). Загрузи своё фото или выбери другую.');
     } finally { setBusy(false); }
   };
 
   const textStyleClassic = {
-    fontFamily: font, color: textColor, fontSize: 'clamp(17px,6.2cqw,34px)',
+    fontFamily: font, color: textColor, fontSize: 'clamp(18px,8.5cqw,42px)',
     textShadow: stroke > 0 ? strokeShadow(Math.max(1, Math.round(stroke / 2)), textColor === '#ffffff' ? '#000' : 'rgba(0,0,0,.65)') : 'none',
     WebkitTextStroke: stroke > 0 ? `${Math.max(0.6, stroke / 3.2)}px ${textColor === '#ffffff' ? '#000' : 'rgba(0,0,0,.8)'}` : undefined,
     paintOrder: 'stroke fill',
@@ -232,7 +238,7 @@ export default function EditorScreen({ initialItem, folders, favs, onSaveCreatio
           {customText && (
             <div className="layer-text" data-drag="custom"
               onPointerDown={e => onPointerDown(e, 'custom')}
-              style={{ left: `${customPos.x}%`, top: `${customPos.y}%`, fontFamily: font, color: textColor, fontSize: `${customSize * 3.4}px`, cursor: 'grab', touchAction: 'none', pointerEvents: 'auto', textShadow: stroke > 0 ? strokeShadow(Math.max(1, Math.round(stroke / 2)), '#000') : 'none' }}>
+              style={{ left: `${customPos.x}%`, top: `${customPos.y}%`, fontFamily: font, color: textColor, fontSize: `${customSize}cqw`, cursor: 'grab', touchAction: 'none', pointerEvents: 'auto', textShadow: stroke > 0 ? strokeShadow(Math.max(1, Math.round(stroke / 2)), '#000') : 'none' }}>
               {customText}
             </div>
           )}

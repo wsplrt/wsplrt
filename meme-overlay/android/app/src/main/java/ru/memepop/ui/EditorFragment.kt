@@ -237,6 +237,7 @@ class EditorFragment : Fragment() {
         val rv = RecyclerView(ctx).apply { layoutManager = GridLayoutManager(ctx, 3) }
         val statusTv = TextView(ctx).apply { text = "Загружаю подборку…"; textSize = 12f }
         val adapterRef = arrayOfNulls<MemeAdapter>(1)
+        lateinit var dialogRef: AlertDialog
         fun load(q: String) {
             statusTv.text = "Ищу «${q.ifBlank { "funny" }}»…"
             lifecycleScope.launch {
@@ -273,7 +274,7 @@ class EditorFragment : Fragment() {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
-        val dialogRef = AlertDialog.Builder(ctx)
+        dialogRef = AlertDialog.Builder(ctx)
             .setTitle(if (pickTarget == PickTarget.BASE) "Фоновая картинка" else "Стикер / вторая картинка")
             .setView(layout)
             .setNegativeButton("Отмена", null)

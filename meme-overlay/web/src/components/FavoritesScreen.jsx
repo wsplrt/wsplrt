@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Plus, Search, Send, Wand2, FolderInput, Trash2, Pencil, X, Upload, FolderPlus, Check } from 'lucide-react';
 import { ImgWithFallback, TypeBadge } from './ui.jsx';
 
@@ -29,7 +29,6 @@ export default function FavoritesScreen({
     const id = onCreateFolder({ name, emoji: newEmoji, color: newColor });
     setNewName(''); setCreating(false); setSelected(id);
   };
-  const extras = useMemo(() => [], []);
 
   return (
     <div className="pad">
@@ -101,7 +100,7 @@ export default function FavoritesScreen({
             <>
               <div style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>{activeFolder.name} · {countOf(activeFolder.id)}</div>
               <button className="iconbtn" style={{ width: 36, height: 36 }} title="Переименовать" onClick={() => { setRenameVal(activeFolder.name); setRenaming(true); }}><Pencil size={15} /></button>
-              <button className="iconbtn" style={{ width: 36, height: 36, color: 'var(--danger)' }} title="Удалить папку (картинки останутся в «Все» — нет, удалятся вместе с папкой)"
+              <button className="iconbtn" style={{ width: 36, height: 36, color: 'var(--danger)' }} title="Удалить папку (картинки перенесутся в другую папку)"
                 onClick={() => { onDeleteFolder(activeFolder.id); setSelected('all'); }}><Trash2 size={15} /></button>
             </>
           )}
@@ -151,7 +150,6 @@ export default function FavoritesScreen({
           </div>
         )}
       </div>
-      {extras}
     </div>
   );
 }

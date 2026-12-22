@@ -253,7 +253,7 @@ export default function App() {
           )}
           {tab === 'editor' && (
             <EditorScreen key={editorNonce} initialItem={editorInit} folders={folders} favs={favs}
-              onSaveCreation={saveCreation} onToast={showToast} anim={settings.anim} />
+              onSaveCreation={saveCreation} onCreateFolder={createFolder} onToast={showToast} anim={settings.anim} />
           )}
           {tab === 'demo' && (
             <OverlayDemo settings={settings} favs={favs}

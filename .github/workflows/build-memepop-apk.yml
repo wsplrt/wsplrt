@@ -1,0 +1,95 @@
+name: Build MemePop APK (Windows)
+
+# Собирает debug-подписанный APK на Windows-раннере и публикует его
+# в GitHub Release — оттуда файл качается по прямой ссылке без логина.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "meme-overlay/android/**"
+      - ".github/workflows/build-memepop-apk.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: memepop-apk-build
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    name: Build APK (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: "latest"
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Generate Gradle wrapper
+        working-directory: meme-overlay/android
+        run: gradle wrapper --gradle-version 8.9 --distribution-type bin
+
+      - name: Build debug APK
+        working-directory: meme-overlay/android
+        run: ./gradlew.bat assembleDebug --stacktrace --no-daemon
+
+      - name: Stage APK for release
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path apk-out | Out-Null
+          Copy-Item "meme-overlay/android/app/build/outputs/apk/debug/app-debug.apk" "apk-out/MemePop.apk"
+          Get-Item "apk-out/MemePop.apk" | Select-Object Name, Length
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MemePop-APK
+          path: apk-out/MemePop.apk
+          if-no-files-found: error
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: memepop-build-${{ github.run_id }}
+          name: "MemePop APK — build ${{ github.run_number }}"
+          draft: false
+          prerelease: true
+          body: |
+            Готовый APK приложения MemePop (debug-подпись, ставится на любой Android 8+).
+
+            **Что внутри:** плавающая кнопка поверх чатов через AccessibilityService
+            («спец. возможности»), поиск мемов/GIF (Giphy, Tenor, Reddit, Imgflip,
+            Openverse), отправка файлом, папки избранного, редактор мемов, настройки тем и кнопки.
+
+            **Установка:**
+            1. Скачай `MemePop.apk` и открой его на телефоне (разреши установку из неизвестных источников).
+            2. В настройках приложения разреши «Поверх приложений».
+            3. Включи MemePop в «Специальные возможности» — кнопка будет появляться при наборе текста.
+
+            Собрано автоматически на Windows CI: run ${{ github.run_number }}, commit ${{ github.sha }}.
+          files: apk-out/MemePop.apk
+          overwrite_files: true
+
+      - name: Link in job summary
+        shell: pwsh
+        run: |
+          $url = "https://github.com/${{ github.repository }}/releases/download/memepop-build-${{ github.run_id }}/MemePop.apk"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### 📱 Готовый APK`n`n$url`n"

@@ -1,6 +1,7 @@
 package ru.memepop.util
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -68,7 +69,7 @@ object SendHelper {
         val uri = uriFor(context, file)
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newUri(context.contentResolver, "MemePop", uri)
-        clip.description.mimeType = if (item.type == "gif") "image/gif" else "image/*"
+        clip.description = ClipDescription("MemePop", arrayOf(if (item.type == "gif") "image/gif" else "image/*"))
         cm.setPrimaryClip(clip)
         Toast.makeText(context, "Файл ${file.name} в буфере обмена", Toast.LENGTH_SHORT).show()
     }
