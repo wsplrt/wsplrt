@@ -1,0 +1,89 @@
+package ru.memepop.util
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import ru.memepop.data.MemeItem
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * Отправка именно ФАЙЛОМ: скачиваем байты в cache/shared, отдаём их через
+ * FileProvider в системный share-sheet (ACTION_SEND). Мессенджер получит
+ * настоящий файл картинки/GIF, а не ссылку.
+ */
+object SendHelper {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    /** Блокирующая загрузка (или копирование локального файла) в cache/shared. */
+    fun materialize(context: Context, item: MemeItem): File {
+        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+        val out = File(dir, item.fileName())
+        item.localPath?.let { path ->
+            val src = File(path)
+            if (src.exists()) {
+                src.copyTo(out, overwrite = true)
+                return out
+            }
+        }
+        val req = Request.Builder().url(item.full).header("User-Agent", "MemePop/1.0 Android").build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+            val body = resp.body ?: throw IllegalStateException("Пустой файл")
+            out.outputStream().use { body.byteStream().copyTo(it) }
+        }
+        return out
+    }
+
+    fun uriFor(context: Context, file: File): Uri =
+        FileProvider.getUriForFile(context, "ru.memepop.fileprovider", file)
+
+    /** Вызывать с главного потока: файл уже должен лежать на диске (materialize). */
+    fun shareFile(context: Context, file: File, item: MemeItem) {
+        val uri = uriFor(context, file)
+        val mime = if (item.type == "gif" || file.name.endsWith(".gif")) "image/gif" else "image/*"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, item.title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(intent, "Отправить файлом через…").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(chooser)
+    }
+
+    /** Запасной путь: кладём URI файла в буфер — вставляется в чаты, где работает вставка из буфера. */
+    fun copyToClipboard(context: Context, file: File, item: MemeItem) {
+        val uri = uriFor(context, file)
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = ClipData.newUri(context.contentResolver, "MemePop", uri)
+        clip.description.mimeType = if (item.type == "gif") "image/gif" else "image/*"
+        cm.setPrimaryClip(clip)
+        Toast.makeText(context, "Файл ${file.name} в буфере обмена", Toast.LENGTH_SHORT).show()
+    }
+
+    fun shareItemAsync(context: Context, item: MemeItem) {
+        Toast.makeText(context, "Скачиваю файл…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val file = materialize(context, item)
+                android.os.Handler(android.os.Looper.getMainLooper()).post { shareFile(context, file, item) }
+            } catch (e: Exception) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    Toast.makeText(context, "Не удалось скачать файл: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+}

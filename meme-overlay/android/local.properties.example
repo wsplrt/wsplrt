@@ -1,0 +1,3 @@
+# Скопируй в local.properties и укажи путь к Android SDK своей машины.
+# В Android Studio этот файл создаётся автоматически.
+sdk.dir=/home/you/Android/Sdk

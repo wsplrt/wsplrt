@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MemePop</string>
+    <string name="accessibility_description">MemePop показывает плавающую кнопку с мемами, когда вы печатаете в любом приложении. Сервис не читает и не отправляет содержимое ваших сообщений — он лишь замечает момент, когда поле ввода получило фокус.</string>
+</resources>

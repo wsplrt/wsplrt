@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Градиентная круглая кнопка (цвет можно перекрасить кодом через tint) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient
+        android:startColor="#7C3DFF"
+        android:endColor="#FF5A8A"
+        android:angle="135" />
+    <stroke android:width="2.5dp" android:color="#FFFFFF" />
+</shape>
