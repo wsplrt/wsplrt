@@ -3,4 +3,4 @@
     android:fromYDelta="0%p"
     android:toYDelta="100%p"
     android:duration="260"
-    android:interpolator="@android:anim/fast_out_linear_in_interpolator" />
+    android:interpolator="@android:anim/accelerate_interpolator" />
