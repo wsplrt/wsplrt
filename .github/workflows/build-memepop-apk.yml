@@ -67,7 +67,18 @@ jobs:
 
       - name: Build debug APK
         working-directory: meme-overlay/android
-        run: ./gradlew.bat assembleDebug --stacktrace --no-daemon
+        shell: pwsh
+        run: |
+          # Ретраи: скачивание дистрибутива Gradle/зависимостей иногда рвётся по сети
+          $attempt = 1
+          while ($true) {
+            ./gradlew.bat assembleDebug --stacktrace --no-daemon
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -ge 3) { exit $LASTEXITCODE }
+            Write-Host "Gradle attempt $attempt failed, retrying in 20s..."
+            $attempt++
+            Start-Sleep -Seconds 20
+          }
 
       - name: Stage APK for release
         shell: pwsh
