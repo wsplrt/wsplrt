@@ -45,7 +45,7 @@ npm run build   # продакшн-сборка в dist/
 
 Каждая сборка автоматически публикуется в GitHub Releases — APK качается по прямой ссылке без логина:
 
-**[Скачать MemePop.apk](https://github.com/wsplrt/wsplrt/releases/download/memepop-build-51260077901/MemePop.apk)** · 6,4 МБ · Android 8+ · debug-подпись
+**[Скачать MemePop.apk](https://github.com/wsplrt/wsplrt/releases/download/memepop-build-51271742063/MemePop.apk)** · 6,4 МБ · Android 8+ · debug-подпись
 
 Установка: открыть APK на телефоне → разрешить установку → в настройках приложения включить
 «Поверх приложений» и MemePop в «Спец. возможностях». Сборка — workflow
