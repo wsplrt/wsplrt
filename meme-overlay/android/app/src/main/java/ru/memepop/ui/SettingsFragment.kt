@@ -237,6 +237,14 @@ class SettingsFragment : Fragment() {
         val accBtn = Button(ctx).apply { text = "Включить в специальных возможностях" }
         accBtn.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         root.addView(accBtn); root.addView(space())
+        val restrictedBtn = Button(ctx).apply {
+            text = "Если «Недоступно»: разрешить ограниченные настройки"
+        }
+        restrictedBtn.setOnClickListener {
+            Toast.makeText(ctx, "В инфо приложения нажми ⋮ → «Разрешить ограниченные настройки», затем возвращайся сюда", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+        }
+        root.addView(restrictedBtn); root.addView(space())
         val testBtn = Button(ctx).apply { text = "Показать кнопку поверх приложений (тест)" }
         testBtn.setOnClickListener {
             val i = Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_SHOW)

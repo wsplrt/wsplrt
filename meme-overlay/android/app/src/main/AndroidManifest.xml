@@ -38,6 +38,8 @@
              Содержимое экрана не читается (canRetrieveWindowContent=false в конфиге). -->
         <service
             android:name=".overlay.MemeAccessibilityService"
+            android:description="@string/accessibility_description"
+            android:enabled="true"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

@@ -28,6 +28,34 @@ class MainActivity : AppCompatActivity() {
         permBanner = findViewById(R.id.permissionStatus)
 
         val nav = findViewById<BottomNavigationView>(R.id.bottomNav)
+
+        // Начальный экран определяем ЯВНО и показываем фрагмент сами:
+        // нельзя полагаться только на selectedItemId — если слушатель не сработал,
+        // контейнер останется пустым (белый экран).
+        val editorJson = intent?.getStringExtra("editorItemJson")
+        val initialId = when {
+            editorJson != null -> R.id.nav_editor
+            intent?.getStringExtra("initialTab") == "favs" -> R.id.nav_favs
+            intent?.getStringExtra("initialTab") == "editor" -> R.id.nav_editor
+            intent?.getStringExtra("initialTab") == "settings" -> R.id.nav_settings
+            else -> R.id.nav_search
+        }
+        // Визуальное выделение пункта (без слушателя — пока не зарегистрирован)
+        try { nav.selectedItemId = initialId } catch (_: Exception) { }
+        if (savedInstanceState == null) {
+            val frag: Fragment = when (initialId) {
+                R.id.nav_favs -> FavoritesFragment()
+                R.id.nav_editor -> EditorFragment().apply {
+                    if (editorJson != null) {
+                        arguments = Bundle().apply { putString("editorItemJson", editorJson) }
+                    }
+                }
+                R.id.nav_settings -> SettingsFragment()
+                else -> SearchFragment()
+            }
+            show(frag)
+        }
+
         nav.setOnItemSelectedListener { item ->
             val target: Fragment = when (item.itemId) {
                 R.id.nav_favs -> FavoritesFragment()
@@ -37,23 +65,6 @@ class MainActivity : AppCompatActivity() {
             }
             show(target)
             true
-        }
-
-        when (intent?.getStringExtra("initialTab")) {
-            "favs" -> { nav.selectedItemId = R.id.nav_favs }
-            "editor" -> { nav.selectedItemId = R.id.nav_editor }
-            "settings" -> { nav.selectedItemId = R.id.nav_settings }
-            else -> {
-                nav.selectedItemId = R.id.nav_search
-                if (nav.selectedItemId == R.id.nav_search) show(SearchFragment())
-            }
-        }
-        // Item из шторки для редактора
-        intent?.getStringExtra("editorItemJson")?.let { json ->
-            nav.selectedItemId = R.id.nav_editor
-            val frag = EditorFragment()
-            frag.arguments = Bundle().apply { putString("editorItemJson", json) }
-            show(frag)
         }
     }
 
@@ -108,7 +119,13 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Спец. возможности") { _, _ ->
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
-                .setNeutralButton("Позже", null)
+                .setNeutralButton("Огранич. настройки") { _, _ ->
+                    // Инфо приложения: там ⋮ → «Разрешить ограниченные настройки»
+                    startActivity(Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    ))
+                }
                 .show()
         }
     }
