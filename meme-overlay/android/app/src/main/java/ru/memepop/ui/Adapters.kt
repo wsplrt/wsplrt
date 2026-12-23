@@ -24,6 +24,7 @@ class MemeAdapter(
     val isFav: (MemeItem) -> Boolean,
     val onClick: (MemeItem) -> Unit,
     val onFav: (MemeItem) -> Unit,
+    val onLongClick: ((MemeItem) -> Unit)? = null,
 ) : RecyclerView.Adapter<MemeAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -57,6 +58,9 @@ class MemeAdapter(
         holder.tvHeart.setTextColor(if (fav) 0xFFE11D48.toInt() else 0xFF111111.toInt())
         holder.tvHeart.setOnClickListener { onFav(item) }
         holder.itemView.setOnClickListener { onClick(item) }
+        holder.itemView.setOnLongClickListener {
+            if (onLongClick != null) { onLongClick.invoke(item); true } else false
+        }
     }
 }
 

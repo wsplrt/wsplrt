@@ -55,7 +55,7 @@ class SettingsFragment : Fragment() {
     private fun seekRow(label: String, min: Int, max: Int, initial: Int, suffix: String = "", onChange: (Int) -> Unit): View {
         val ctx = requireContext()
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 10, 0, 10) }
-        val tv = TextView(ctx).apply { text = "$label · $initial$suffix"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD }
+        val tv = TextView(ctx).apply { text = "$label · $initial$suffix"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF0A0A0A.toInt()) }
         val seek = SeekBar(ctx).apply {
             this.min = min; this.max = max; progress = initial
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -131,7 +131,7 @@ class SettingsFragment : Fragment() {
                 override fun onNothingSelected(p: AdapterView<*>?) {}
             }
         }
-        root.addView(TextView(ctx).apply { text = "Фильтр контента"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setPadding(0, 20, 0, 6) })
+        root.addView(TextView(ctx).apply { text = "Фильтр контента"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF0A0A0A.toInt()); setPadding(0, 20, 0, 6) })
         root.addView(ratingSpinner)
         root.addView(seekRow("Результатов с каждого источника", 12, 48, store.limit) { store.limit = it })
 
@@ -143,6 +143,7 @@ class SettingsFragment : Fragment() {
         }
         val fakeMsg = TextView(ctx).apply {
             text = "Привет! Скинь мем 😄"
+            setTextColor(0xFF0A0A0A.toInt())
             textSize = 13f
             setPadding(24, 16, 24, 16)
             background = ctx.getDrawable(R.drawable.card_bg)
@@ -189,11 +190,11 @@ class SettingsFragment : Fragment() {
         rightBtn.setOnClickListener { store.bubblePosRight = true; paintPosButtons(); renderBubblePreview(); sendUpdate() }
         leftBtn.setOnClickListener { store.bubblePosRight = false; paintPosButtons(); renderBubblePreview(); sendUpdate() }
         posRow.addView(rightBtn); posRow.addView(leftBtn); paintPosButtons()
-        root.addView(TextView(ctx).apply { text = "Сторона экрана"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD })
+        root.addView(TextView(ctx).apply { text = "Сторона экрана"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF0A0A0A.toInt()) })
         root.addView(posRow)
 
         // Цвет кнопки
-        root.addView(TextView(ctx).apply { text = "Цвет кнопки"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setPadding(0, 16, 0, 8) })
+        root.addView(TextView(ctx).apply { text = "Цвет кнопки"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF0A0A0A.toInt()); setPadding(0, 16, 0, 8) })
         val colorRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val bubbleColors = listOf(
             0xFF7C3DFF.toInt() to "Фиолет", 0xFFFF5A8A.toInt() to "Розовый",
@@ -258,7 +259,7 @@ class SettingsFragment : Fragment() {
         }
         root.addView(testBtn)
         root.addView(TextView(ctx).apply {
-            text = "Сервис доступности не читает содержимое ваших сообщений (canRetrieveWindowContent=false) — он только замечает момент фокуса поля ввода."
+            text = "Сервис не читает и не отправляет ваши сообщения: доступ к окну нужен лишь чтобы вставить выбранный мем в активное поле ввода."
             textSize = 12f; setTextColor(0xFF71717A.toInt()); setPadding(0, 16, 0, 0)
         })
 
@@ -270,6 +271,7 @@ class SettingsFragment : Fragment() {
                 "Поверх приложений: ${if (ovl) "✅ разрешено" else "❌ не разрешено"}\n" +
                 "Пакет сервиса: ${ComponentName(ctx, "ru.memepop.overlay.MemeAccessibilityService").flattenToString()}"
             textSize = 13f
+            setTextColor(0xFF0A0A0A.toInt())
         })
     }
 

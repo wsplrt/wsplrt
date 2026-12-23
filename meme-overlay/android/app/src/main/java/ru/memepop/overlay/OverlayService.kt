@@ -1,8 +1,11 @@
 package ru.memepop.overlay
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Notification
+import android.app.PendingIntentChannel
+import android.app.Notification
+import android.app.PendingIntentManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -133,10 +136,20 @@ class OverlayService : Service() {
                 else @Suppress("DEPRECATION") vib.vibrate(12)
             } catch (_: Exception) { }
         }
+        // Отдельная задача шторки (taskAffinity в манифесте) + PendingIntent:
+        // раньше CLEAR_TOP тянул на передний план главное приложение — фикс именно этого.
         val intent = Intent(this, OverlayMenuActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        startActivity(intent)
+        try {
+            val pi = PendingIntent.getActivity(
+                this, 7001, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            pi.send()
+        } catch (_: Exception) {
+            try { startActivity(intent) } catch (_: Exception) { }
+        }
     }
 
     private fun removeBubble() {

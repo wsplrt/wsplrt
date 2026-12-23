@@ -54,9 +54,13 @@ class OverlayMenuActivity : AppCompatActivity() {
         adapter = MemeAdapter(
             isFav = { item -> favsCache.any { it.item.id == item.id } },
             onClick = { item ->
-                // Тап = отправить файлом и закрыть шторку
-                SendHelper.shareItemAsync(this, item)
+                // Тап = мем сам скачивается и вставляется в активный чат, шторка закрывается
+                SendHelper.insertIntoChatAsync(this, item)
                 finish()
+            },
+            onLongClick = { item ->
+                // Долгое нажатие = классический share-sheet файлом (запасной путь)
+                SendHelper.shareItemAsync(this, item)
             },
             onFav = { item -> toggleFav(item); adapter.notifyDataSetChanged() },
         )
@@ -75,7 +79,7 @@ class OverlayMenuActivity : AppCompatActivity() {
                     adapter.items.isEmpty() ->
                         "Ничего не нашлось. Источники: " + failed.joinToString { "${it.key}: ${it.value}" }.ifBlank { "нет ошибок" }
                     failed.isNotEmpty() -> "Часть источников недоступна (${failed.joinToString { it.key }}), остальные сработали"
-                    else -> "Нашлось: ${adapter.items.size} · тап — отправить файлом"
+                    else -> "Нашлось: ${adapter.items.size} · тап — вставить в чат"
                 }
             }
         }

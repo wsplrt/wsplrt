@@ -6,11 +6,14 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import ru.memepop.data.MemeItem
+import ru.memepop.overlay.MemeAccessibilityService
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -65,7 +68,7 @@ object SendHelper {
     }
 
     /** Запасной путь: кладём URI файла в буфер — вставляется в чаты, где работает вставка из буфера. */
-    fun copyToClipboard(context: Context, file: File, item: MemeItem) {
+    fun copyToClipboard(context: Context, file: File, item: MemeItem, targetPackage: String? = null) {
         val uri = uriFor(context, file)
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val mime = if (item.type == "gif") "image/gif" else "image/*"
@@ -74,7 +77,39 @@ object SendHelper {
             ClipData.Item(uri),
         )
         cm.setPrimaryClip(clip)
+        // Даём именно активному чату право прочитать файл из буфера (иначе мессенджер его не откроет)
+        if (!targetPackage.isNullOrBlank() && targetPackage != context.packageName) {
+            try {
+                context.grantUriPermission(targetPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+        }
         Toast.makeText(context, "Файл ${file.name} в буфере обмена", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Главный сценарий: скачиваем файл -> кладём в буфер с грантом активному чату ->
+     * служба доступности сама вставляет его в поле ввода (ACTION_PASTE).
+     * Если мессенджер отклонит автопaste — файл уже в буфере, останется «Вставить» вручную.
+     */
+    fun insertIntoChatAsync(context: Context, item: MemeItem) {
+        val appCtx = context.applicationContext
+        Toast.makeText(context, "Вставляю мем в чат…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val file = materialize(appCtx, item)
+                val target = MemeAccessibilityService.lastForegroundPackage
+                copyToClipboard(appCtx, file, item, target)
+                MemeAccessibilityService.pasteIntoActiveChatSoon()
+            } catch (e: Exception) {
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(
+                        appCtx,
+                        "Не удалось вставить автоматически (${e.message}). Долгое нажатие на мем — поделиться файлом.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }.start()
     }
 
     fun shareItemAsync(context: Context, item: MemeItem) {

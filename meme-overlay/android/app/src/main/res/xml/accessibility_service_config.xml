@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Мы НЕ читаем содержимое экрана (canRetrieveWindowContent=false — важно для приватности
-     и прохождения проверки Google Play): нужны только события фокуса поля ввода и окна IME. -->
+<!-- Доступ к окну нужен только чтобы найти активное поле ввода и вставить
+     выбранный пользователем мем (ACTION_PASTE). Текст сообщений не читается и не отправляется. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRequestTouchExplorationMode="false"
-    android:canRetrieveWindowContent="false"
+    android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_description"
     android:notificationTimeout="100" />

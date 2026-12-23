@@ -30,12 +30,13 @@
             android:name=".overlay.OverlayMenuActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleInstance"
+            android:taskAffinity="ru.memepop.overlay"
             android:theme="@style/OverlayTheme"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Сервис специальных возможностей: следит ТОЛЬКО за моментом фокуса поля ввода.
-             Содержимое экрана не читается (canRetrieveWindowContent=false в конфиге). -->
+        <!-- Сервис специальных возможностей: показывает кнопку при фокусе поля ввода
+             и вставляет выбранный мем в активный чат (ACTION_PASTE из буфера). -->
         <service
             android:name=".overlay.MemeAccessibilityService"
             android:description="@string/accessibility_description"
